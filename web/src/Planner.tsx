@@ -498,7 +498,7 @@ export default function Planner({
                     <>
                       <b>
                         Arrive ~{' '}
-                        {eta(destination ? last.end : trip.arrival, depart)}
+                        {eta(i === count - 1 ? trip.arrival : last.end, depart)}
                       </b>
                       {courses.map((l, j) => (
                         <span key={j}>

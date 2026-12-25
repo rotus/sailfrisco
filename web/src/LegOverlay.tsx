@@ -40,7 +40,7 @@ export default function LegOverlay({
   const last = courses.at(-1)
   const next = trip.legs.find((l) => l.routeIndex === active + 1)
   const home = isHomecoming(plan)
-  const arrival = home && active === count - 1 ? trip.arrival : last?.end
+  const arrival = active === count - 1 ? trip.arrival : last?.end
   const nm = first
     ? courses.reduce((sum, l) => sum + l.nm, 0)
     : distance(stops[active], stops[active + 1])

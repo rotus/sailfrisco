@@ -3,7 +3,9 @@ import bay from './bay.json'
 import pacific from './pacific.json'
 
 // NWS PZZ540, PZZ545 and PZZ571, joined and clipped just beyond the planning area.
-export const waterPolygons = [...bay, ...pacific]
+// The Tomales Bay inlet lies north of the clipped PZZ540 boundary.
+const [tomales, ocean] = pacific
+export const waterPolygons = [...bay, ocean, tomales]
 export const planningArea = {
   west: -123.15,
   east: -122.2,
@@ -276,9 +278,9 @@ const shores = waterPolygons.map((polygon) => {
   }
   return rows
 })
-export function inBay([x, y]: Point) {
-  if (!inPlanningArea([x, y])) return false
-  return shores.some((rows) => {
+function waterRegion([x, y]: Point) {
+  if (!inPlanningArea([x, y])) return
+  const index = shores.findIndex((rows) => {
     let inside = false
     for (const [a, b, c, d] of rows.get(band(y)) ?? []) {
       if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a)
@@ -286,6 +288,10 @@ export function inBay([x, y]: Point) {
     }
     return inside
   })
+  if (index >= 0) return waterPolygons[index] === tomales ? 'tomales' : 'bay'
+}
+export function inBay(point: Point) {
+  return waterRegion(point) !== undefined
 }
 // Test the intervals between shoreline intersections. A zone boundary can
 // separate two water polygons, and a small island can fall between samples.
@@ -434,7 +440,8 @@ function detour(a: Point, b: Point, wind: number) {
 // current, or boat speed changes during a re-render.
 const pathsByWind = new Map<string, Point[] | undefined>()
 export function sailingPath(a: Point, b: Point, wind: number) {
-  if (!inBay(a) || !inBay(b)) return
+  const region = waterRegion(a)
+  if (!region || region !== waterRegion(b)) return
   const key = [...a, ...b, wind].join(',')
   if (pathsByWind.has(key)) return pathsByWind.get(key)
   const path = boards(a, b, wind) ?? detour(a, b, wind)

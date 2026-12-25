@@ -347,3 +347,9 @@ it('keeps upwind boards inside the western planning boundary', () => {
   expect(path.length).toBeGreaterThan(2)
   expect(path.every(([lng]) => lng >= -123.15)).toBe(true)
 })
+
+it('recognizes Tomales water but skips unreachable detours from the Gate', () => {
+  const point: Point = [-122.83549, 38.09149]
+  expect(inBay(point)).toBe(true)
+  expect(sailingPath(harbors[0].position, point, 270)).toBeUndefined()
+})

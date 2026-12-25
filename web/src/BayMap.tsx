@@ -49,6 +49,7 @@ type Props = {
   legs: Leg[]
   selected: number
   add: (point: Point) => void
+  move: (index: number, point: Point) => void
   returnToStart: () => void
 }
 export default function BayMap({
@@ -59,6 +60,7 @@ export default function BayMap({
   legs,
   selected,
   add,
+  move,
   returnToStart,
 }: Props) {
   const container = useRef<HTMLDivElement>(null)
@@ -239,7 +241,11 @@ export default function BayMap({
     function click({ lngLat, originalEvent }: MapMouseEvent) {
       // MapLibre also uses this click to open the station popup.
       const target = originalEvent.target
-      if (target instanceof Element && target.closest('.tidal-vector')) return
+      if (
+        target instanceof Element &&
+        target.closest('.tidal-vector, .movable')
+      )
+        return
       const point: Point = [+lngLat.lng.toFixed(5), +lngLat.lat.toFixed(5)]
       const beyond = !inspecting && !inPlanningArea(point)
       setOutside(beyond)
@@ -323,6 +329,46 @@ export default function BayMap({
       }
     }
   }, [pins, plan, returnToStart, add, inspecting])
+  // Forecast refreshes should not replace a marker during a drag.
+  const moveWaypoint = useRef(move)
+  useEffect(() => {
+    moveWaypoint.current = move
+  }, [move])
+  const { points, harbor, round } = plan
+  useEffect(() => {
+    if (!map) return
+    const markers: Marker[] = []
+    points.forEach((point, index) => {
+      if (stopName(point)) return
+      const el = document.createElement('span')
+      el.className = inspecting ? 'pin' : 'pin movable'
+      el.textContent = String(index + 1)
+      if (!inspecting) el.title = 'Drag waypoint ' + (index + 1)
+      const marker = new Marker({ element: el, draggable: !inspecting })
+        .setLngLat(point)
+        .addTo(map)
+      marker.on('dragend', () => {
+        const { lng, lat } = marker.getLngLat()
+        const next: Point = [+lng.toFixed(5), +lat.toFixed(5)]
+        const start = harbors[harbor].position
+        const before = points[index - 1] ?? start
+        const after = points[index + 1] ?? (round ? start : undefined)
+        const beyond = !inPlanningArea(next)
+        setOutside(beyond)
+        if (
+          beyond ||
+          distance(before, next) <= 0.02 ||
+          (after && distance(next, after) <= 0.02)
+        ) {
+          marker.setLngLat(point)
+          return
+        }
+        moveWaypoint.current(index, next)
+      })
+      markers.push(marker)
+    })
+    return () => markers.forEach((marker) => marker.remove())
+  }, [map, points, harbor, round, inspecting])
   useEffect(() => {
     if (!map) return
     map
@@ -335,9 +381,6 @@ export default function BayMap({
       el.textContent = label
       markers.push(new Marker({ element: el }).setLngLat(point).addTo(map!))
     }
-    plan.points.forEach((point, i) => {
-      if (!stopName(point)) pin(point, String(i + 1), '')
-    })
     const activeCourses = legs.filter((l) => l.routeIndex === selected)
     legs.forEach((l) => {
       const active = l.routeIndex === selected

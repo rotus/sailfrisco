@@ -27,15 +27,18 @@ vi.mock('./BayMap', () => ({
     inspecting,
     returnToStart,
     add,
+    move,
   }: {
     inspecting: boolean
     returnToStart: () => void
     add: (p: Point) => void
+    move: (index: number, p: Point) => void
   }) => (
     <>
       <WindControl key={inspecting ? 'inspect' : 'plot'} initial={inspecting}>
         Wind field
       </WindControl>
+      <button onClick={() => move(0, [-122.398, 37.8105])}>Drag east</button>
       <button onClick={returnToStart}>Start pin</button>
       <button onClick={() => add([-122.465, 37.8105])}>West mark</button>
       <button onClick={() => add([-122.398, 37.8105])}>East mark</button>
@@ -437,7 +440,11 @@ it('groups duplicate Bay advisories beside the hourly forecast', async () => {
       ? Promise.resolve({
           ok: true,
           json: async () => ({
-            data: { alerts: [alert] },
+            data: {
+              alerts: url.endsWith('PZZ540')
+                ? [alert, { ...alert, id: 'two', headline: 'Offshore gale' }]
+                : [alert],
+            },
             updated: Date.now(),
           }),
         })
@@ -454,10 +461,34 @@ it('groups duplicate Bay advisories beside the hourly forecast', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Plan a sail' }))
   const marine = await screen.findByLabelText('Marine advisories')
+  expect(
+    await within(marine).findByText('NWS · 1 Bay · 1 coastal'),
+  ).toBeVisible()
+  expect(within(marine).getByText('Coastal · Offshore gale')).not.toBeVisible()
+  fireEvent.click(within(marine).getByText('Gale Warning'))
+  expect(within(marine).getByText('Coastal · Offshore gale')).toBeVisible()
   expect(marine).toHaveClass('conditions-alerts')
   expect(marine).toHaveTextContent('Gale Warning')
   expect(
     within(screen.getByRole('navigation')).getByText('Share route'),
   ).toBeVisible()
   expect(screen.getByText(/━━ Selected leg/).closest('.map-stage')).toBeTruthy()
+})
+
+it('updates GPS and trip estimates on a move and locks the finished route', async () => {
+  render(<App />)
+  fireEvent.click(screen.getByText('Plan a sail'))
+  fireEvent.click(await screen.findByText('West mark'))
+  const distance = await screen.findByText('Sailing distance')
+  const original = distance.nextElementSibling?.textContent
+  fireEvent.click(screen.getByText('Drag east'))
+  expect(screen.getByText(/122.398° W/)).toBeVisible()
+  await waitFor(() =>
+    expect(
+      screen.getByText('Sailing distance').nextElementSibling?.textContent,
+    ).not.toEqual(original),
+  )
+  fireEvent.click(screen.getByText('Finish route'))
+  fireEvent.click(screen.getByText('Drag east'))
+  expect(screen.getByText('Edit route')).toBeVisible()
 })

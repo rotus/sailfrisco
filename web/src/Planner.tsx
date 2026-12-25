@@ -289,6 +289,12 @@ export default function Planner({
                   legs={trip.legs}
                   selected={active}
                   add={mapClick}
+                  move={(index, point) => {
+                    if (inspecting) return
+                    const updated = points.slice()
+                    updated[index] = point
+                    change({ points: updated, finished: false })
+                  }}
                   inspecting={inspecting}
                   returnToStart={() => {
                     if (inspecting) mapClick(harbor.position)

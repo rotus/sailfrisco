@@ -536,7 +536,36 @@ footer a {
   transform: translateX(19px);
 }
 .planner-alerts {
-  padding-top: 16px;
+  padding-top: 6px;
+}
+.planner-alerts .warning {
+  padding: 6px 12px;
+  border-radius: 8px;
+}
+.planner-alerts .warning > summary {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.planner-alerts .warning[open] > summary {
+  white-space: normal;
+}
+.planner-alerts .warning > summary span {
+  display: inline;
+  margin: 0;
+  font-size: 14px;
+}
+.planner-alerts .warning > summary span::before {
+  content: ' · ';
+}
+.map .movable {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  z-index: 1;
+}
+.map .movable:active {
+  cursor: grabbing;
 }
 .chart-actions {
   position: relative;

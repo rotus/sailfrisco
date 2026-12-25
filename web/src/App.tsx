@@ -83,20 +83,33 @@ export default function App() {
       setSaved(false)
     }
   }
+  // Bay zones come first, so a notice covering both areas is counted once.
+  const bayCount = feeds.alerts.filter((alert) => alert.bay).length
+  const coastalCount = feeds.alerts.length - bayCount
   const advisories = feeds.alerts.length > 0 && (
     <details className="warning">
       <summary>
-        <strong>
-          NWS · {feeds.alerts.length}{' '}
-          {feeds.alerts.length === 1 ? 'notice' : 'notices'}
-        </strong>
+        {planning ? (
+          <strong>
+            NWS · {bayCount} Bay
+            {coastalCount > 0 && ' · ' + coastalCount + ' coastal'}
+          </strong>
+        ) : (
+          <strong>
+            NWS · {feeds.alerts.length}{' '}
+            {feeds.alerts.length === 1 ? 'notice' : 'notices'}
+          </strong>
+        )}
         {[...new Set(feeds.alerts.map((a) => a.event))].map((event) => (
           <span key={event}>{event}</span>
         ))}
       </summary>
       {feeds.alerts.map((a) => (
         <details key={a.id}>
-          <summary>{a.headline}</summary>
+          <summary>
+            {planning && (a.bay ? 'Bay · ' : 'Coastal · ')}
+            {a.headline}
+          </summary>
           <p>{a.areaDesc}</p>
           {a.description}
         </details>

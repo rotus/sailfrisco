@@ -41,7 +41,8 @@ export function useFeeds(plan: Plan, planning: boolean) {
     ]),
   ]
   const hasLevels = ['9414290', '9414750', '9414816'].includes(harbor.station)
-  const zones = ['PZZ530', 'PZZ531']
+  const bayZones = ['PZZ530', 'PZZ531']
+  const zones = [...bayZones]
   // Detours can enter coastal waters even when the waypoints stay in the Bay.
   if (planning) zones.push('PZZ540', 'PZZ545', 'PZZ571')
   const paths = [
@@ -88,8 +89,10 @@ export function useFeeds(plan: Plan, planning: boolean) {
   const currents: Record<string, Current[]> = {}
   for (const site of sites)
     currents[site.id] = data<Current[]>('current/' + site.id) ?? []
-  const alerts = zones.flatMap(
-    (zone) => data<{ alerts: Alert[] }>('alerts/' + zone)?.alerts ?? [],
+  const alerts = zones.flatMap((zone) =>
+    (data<{ alerts: Alert[] }>('alerts/' + zone)?.alerts ?? []).map(
+      (alert) => ({ ...alert, bay: bayZones.includes(zone) }),
+    ),
   )
   const forecast = weather[grids[0]]
   const observed = data<Wind>('wind/9414290')

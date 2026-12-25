@@ -1,0 +1,340 @@
+import { useState } from 'react'
+import {
+  at,
+  number,
+  flow,
+  day,
+  clock,
+  compass,
+  harbors,
+  hour,
+  sites,
+  type Plan,
+} from './sailing'
+import type { Feeds } from './feeds'
+
+const sky = (code: number | null) =>
+  code == null
+    ? '—'
+    : code === 0
+      ? 'Clear'
+      : code <= 2
+        ? 'Partly cloudy'
+        : code === 3
+          ? 'Overcast'
+          : code <= 48
+            ? 'Fog'
+            : code <= 57
+              ? 'Drizzle'
+              : code <= 67
+                ? 'Rain'
+                : code <= 77
+                  ? 'Snow'
+                  : code < 95
+                    ? 'Showers'
+                    : 'Thunderstorms'
+export function Harbor({
+  plan,
+  change,
+}: {
+  plan: Plan
+  change: (update: Partial<Plan>) => void
+}) {
+  return (
+    <select
+      aria-label="Departure harbor"
+      value={plan.harbor}
+      onChange={(e) => change({ harbor: +e.target.value })}
+    >
+      {harbors.map((h, i) => (
+        <option key={h.name} value={i}>
+          {h.name}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+function Trace({
+  points,
+  start,
+  step,
+  scale,
+}: {
+  points: number[]
+  start: number
+  step: number
+  scale: number
+}) {
+  const y = (v: number) => 36 - v * scale
+  const coords = points
+    .map((value, i) => [50 + (start + i * step) * 100, y(value)].join(','))
+    .join(' ')
+  return (
+    <svg
+      viewBox="0 0 1000 72"
+      width="100%"
+      height="72"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <line
+        x1="0"
+        x2="1000"
+        y1="36"
+        y2="36"
+        stroke="#b1c8ca"
+        strokeDasharray="5 4"
+      />
+      <polyline
+        points={coords}
+        stroke="#057779"
+        strokeWidth="2.5"
+        fill="none"
+      />
+    </svg>
+  )
+}
+
+export function Timeline({
+  feeds,
+  plan,
+  change,
+}: {
+  feeds: Feeds
+  plan: Plan
+  change: (update: Partial<Plan>) => void
+}) {
+  const [site, setSite] = useState(
+    ['SFB1204', 'SFB1212', 'SFB1218', 'SFB1213', 'SFB1210'][plan.harbor],
+  )
+  const { forecast, tides, now } = feeds
+  const currents = feeds.currents[site]
+  const first =
+    Math.max(Math.floor(now / hour), Math.floor(plan.depart / hour) - 2) * hour
+  const times = Array.from({ length: 10 }, (_, i) => first + i * hour)
+  const levels = feeds.levels.filter(
+    (t) => t.time >= first - hour / 2 && t.time <= first + 9.5 * hour,
+  )
+  const speeds = currents.filter(
+    (t) => t.time >= first - hour / 2 && t.time <= first + 9.5 * hour,
+  )
+  const tideEvents = tides.filter(
+    (t) => t.time >= first && t.time < first + 12 * hour,
+  )
+  return (
+    <section className="timeline wrap">
+      <div className="row">
+        <h2>{day(plan.depart)}</h2>
+        <select
+          aria-label="Forecast window"
+          value={plan.depart}
+          onChange={(e) => change({ depart: +e.target.value })}
+        >
+          {Array.from(
+            { length: 96 },
+            (_, i) => Math.ceil(now / hour) * hour + i * hour,
+          ).map((t) => (
+            <option key={t} value={t}>
+              {day(t)} · {clock(t)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="scroll">
+        <div className="hours">
+          <div className="labels">
+            <strong>Departure</strong>
+            <strong>
+              Wind / gusts<small>Forecast · kt</small>
+            </strong>
+            <strong>
+              Temperature<small>Forecast · °F</small>
+            </strong>
+            <strong>
+              Current
+              <small>{sites.find((s) => s.id === site)?.name} · kt</small>
+            </strong>
+          </div>
+          {times.map((time) => {
+            const w = at(forecast, time)
+            const c = at(currents, time, hour / 2)
+            return (
+              <button
+                key={time}
+                disabled={
+                  time < now || time >= Math.ceil(now / hour) * hour + 96 * hour
+                }
+                aria-pressed={time === plan.depart}
+                onClick={() => change({ depart: time })}
+              >
+                <b>{clock(time).replace(':00', '')}</b>
+                <span>
+                  {number(w?.wind)} / {number(w?.gust)}
+                  <small>{compass(w?.direction ?? null)}</small>
+                  <i
+                    style={{ width: Math.min(100, (w?.wind ?? 0) * 3) + '%' }}
+                  />
+                </span>
+                <span>
+                  {number(w?.temp)}°<small>{sky(w?.code ?? null)}</small>
+                </span>
+                <span>{flow(c)}</span>
+              </button>
+            )
+          })}
+        </div>
+        {levels.length > 0 && (
+          <div className="trace">
+            <strong>
+              Tide height<small>ft MLLW</small>
+            </strong>
+            <Trace
+              points={levels.map((t) => t.height)}
+              start={(levels[0].time - first) / hour}
+              step={0.1}
+              scale={4}
+            />
+            <div>
+              {times.map((t) => (
+                <span key={t}>
+                  {at(levels, t, hour / 10)?.height.toFixed(1)}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+        {speeds.length > 0 && (
+          <div className="trace">
+            <strong>
+              Current<small>+ flood / − ebb</small>
+            </strong>
+            <Trace
+              points={speeds.map((t) => t.speed)}
+              start={(speeds[0].time - first) / hour}
+              step={0.5}
+              scale={6}
+            />
+          </div>
+        )}
+      </div>
+      <div className="row stations">
+        <label>
+          Current prediction{' '}
+          <select value={site} onChange={(e) => setSite(e.target.value)}>
+            {sites.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>{' '}
+          {currents.length > 0 && currents[0].depth + ' ft depth'}
+        </label>
+        <span>{harbors[plan.harbor].name} tides · ft MLLW</span>
+      </div>
+      <div className="events">
+        {tideEvents.length
+          ? tideEvents.map((t) => (
+              <span key={t.time}>
+                {t.high ? 'High' : 'Low'} <b>{clock(t.time)}</b> ·{' '}
+                {t.height.toFixed(1)} ft
+              </span>
+            ))
+          : 'Tide predictions unavailable'}
+      </div>
+    </section>
+  )
+}
+export function Conditions({
+  plan,
+  change,
+  feeds,
+  open,
+}: {
+  plan: Plan
+  change: (update: Partial<Plan>) => void
+  feeds: Feeds
+  open: () => void
+}) {
+  const { now, forecast, conditions: w, observed, updated } = feeds
+  const peak = forecast
+    .filter((h) => h.time > now && h.time <= now + 6 * hour && h.gust != null)
+    .sort((a, b) => b.gust! - a.gust!)[0]
+  const tide = feeds.tides.find((t) => t.time > now)
+  const stats = [
+    ['Sky', sky(w?.code ?? null)],
+    ['Air temperature', number(w?.temp) + '°F'],
+    ['Visibility', w?.visibility?.toFixed(1) ?? '—', 'mi'],
+    ['Humidity', number(w?.humidity) + '%'],
+    ['Pressure', w?.pressure ? (w.pressure / 33.864).toFixed(2) : '—', 'inHg'],
+    ['Sunset', w?.sunset ? clock(w.sunset) : '—'],
+  ]
+  return (
+    <>
+      <section className="hero">
+        <div className="wrap">
+          <strong className="eyebrow">
+            {day(now)} · {clock(now)} Pacific
+          </strong>
+          <h1>
+            <Harbor plan={plan} change={change} />
+          </h1>
+          <div className="wind">
+            {number(w?.wind)} kt {compass(w?.direction ?? null)}{' '}
+            <span>Gusts {number(w?.gust)} kt</span>
+          </div>
+          <p className="sub">
+            {w && updated
+              ? 'Harbor forecast · Fetched ' + clock(updated)
+              : feeds.loading
+                ? 'Loading forecast…'
+                : 'Forecast unavailable'}
+          </p>
+          <p>
+            {peak && (
+              <>
+                Next 6 hours · Gusts up to {number(peak.gust)} kt at{' '}
+                {clock(peak.time)}.<br />
+              </>
+            )}
+            {tide && (
+              <>
+                Next {tide.high ? 'high' : 'low'} tide at {clock(tide.time)} ·{' '}
+                {tide.height.toFixed(1)} ft MLLW.
+              </>
+            )}
+          </p>
+          <button className="primary" onClick={open}>
+            Plan a sail →
+          </button>
+        </div>
+      </section>
+      <div className="wrap">
+        <div className="stats">
+          {stats.map(([label, value, unit]) => (
+            <div key={label}>
+              {label}
+              <b>
+                {value} {unit}
+              </b>
+            </div>
+          ))}
+        </div>
+        <div className="observation">
+          <strong>San Francisco station · NOAA</strong>{' '}
+          {observed
+            ? 'Observed ' +
+              clock(observed.time) +
+              ' · ' +
+              number(observed.wind) +
+              ' kt ' +
+              compass(observed.direction) +
+              ' · Gusts ' +
+              number(observed.gust) +
+              ' kt'
+            : 'Recent wind observation unavailable'}
+        </div>
+      </div>
+    </>
+  )
+}

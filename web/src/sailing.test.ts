@@ -1,0 +1,79 @@
+import { expect, it } from 'vitest'
+import {
+  at,
+  boats,
+  courses,
+  distance,
+  grid,
+  harbors,
+  hour,
+  hullSpeed,
+  inBay,
+  midpoint,
+  route,
+  sail,
+  type Plan,
+  type Point,
+  type Weather,
+} from './sailing'
+
+const a: Point = [-122.44, 37.81]
+const b: Point = [-122.44, 37.83]
+const plan: Plan = {
+  model: 'Catalina 30',
+  length: 30,
+  points: [b],
+  depart: 0,
+  harbor: 0,
+  round: false,
+}
+it('intersects two 45 degree tacks upwind and offers both starting sides', () => {
+  const { turn, paths } = courses(a, b, 0)
+  expect(turn).toBe('Tack')
+  for (const [, p] of paths)
+    expect(distance(a, p) + distance(p, b)).toBeCloseTo(
+      distance(a, b) * Math.SQRT2,
+    )
+  expect(paths[0][1][0]).toBeGreaterThan(paths[1][1][0])
+})
+it('suggests a gybe downwind and a direct beam reach', () => {
+  expect(courses(a, b, 180).turn).toBe('Gybe')
+  expect(courses(a, b, 90).paths).toEqual([[a, b]])
+  expect(courses(a, b, 355).turn).toBe('Tack')
+})
+it('uses waterline, not nominal length', () => {
+  expect(hullSpeed(plan)).toBeCloseTo(6.7)
+  expect(boats).toHaveLength(12)
+})
+it('places each departure in the marine zones', () => {
+  for (const h of harbors) expect(inBay(h.position)).toBe(true)
+  expect(inBay([-122.42, 37.775])).toBe(false)
+})
+it('returns through all intermediate points', () => {
+  const start = harbors[0].position
+  expect(route({ ...plan, points: [a, b], round: true })).toEqual([
+    start,
+    a,
+    b,
+    a,
+    start,
+  ])
+})
+it('uses forecast validity windows and preserves calm', () => {
+  expect(at([{ time: 0, wind: 0 }], 0)?.wind).toBe(0)
+  expect(at([{ time: 0 }], hour)).toBeUndefined()
+  expect(sail(plan, {}, {}).arrival).toBeNull()
+})
+it('uses later wind when delaying departure', () => {
+  const key = grid(midpoint(harbors[0].position, b))
+  const weather = {
+    [key]: [
+      { time: 0, wind: 5, direction: 90 },
+      { time: hour, wind: 15, direction: 90 },
+    ] as Weather[],
+  }
+  const trip = sail(plan, weather, {})
+  const delayed = sail({ ...plan, depart: hour }, weather, {})
+  expect(delayed.arrival! - hour).toBeLessThan(trip.arrival!)
+  expect(trip.legs[0].start).toBe(15 * 60000)
+})

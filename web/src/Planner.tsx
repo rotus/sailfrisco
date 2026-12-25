@@ -1,0 +1,362 @@
+import { useState, useMemo, lazy, Suspense } from 'react'
+import {
+  boats,
+  day,
+  flow,
+  number,
+  clock,
+  compass,
+  distance,
+  harbors,
+  hour,
+  hullSpeed,
+  sail,
+  type Plan,
+  type Point,
+} from './sailing'
+import { Harbor } from './Conditions'
+import type { Feeds } from './feeds'
+const BayMap = lazy(() => import('./BayMap'))
+
+function eta(time: number | null, depart: number) {
+  return time
+    ? (day(time) === day(depart) ? '' : day(time) + ' ') + clock(time)
+    : '—'
+}
+export default function Planner({
+  plan,
+  change,
+  feeds,
+}: {
+  plan: Plan
+  change: (update: Partial<Plan>) => void
+  feeds: Feeds
+}) {
+  const [selected, setSelected] = useState(0)
+  const [share, setShare] = useState<{ plan: Plan; text: string }>()
+  const { weather, currents, loading } = feeds
+  const { points, depart } = plan
+  const [trip, later] = useMemo(
+    () => [
+      sail(plan, weather, currents),
+      sail({ ...plan, depart: depart + hour }, weather, currents),
+    ],
+    [plan, weather, currents, depart],
+  )
+  const active = Math.min(selected, trip.legs.length - 1)
+  const leg = trip.legs[active]
+  const harbor = harbors[plan.harbor]
+  function add(p: Point) {
+    if (
+      points.length < 12 &&
+      distance(points.at(-1) ?? harbor.position, p) > 0.02
+    )
+      change({ points: [...points, p] })
+  }
+  async function copy() {
+    const url = new URL(location.href)
+    url.hash = encodeURIComponent(JSON.stringify(plan))
+    try {
+      await navigator.clipboard.writeText(url.href)
+      setShare({ plan, text: 'Link copied' })
+    } catch {
+      setShare({ plan, text: url.href })
+    }
+  }
+  const times = Array.from(
+    { length: 96 },
+    (_, i) => Math.ceil(feeds.now / hour) * hour + i * hour,
+  )
+  return (
+    <>
+      <section className="planner">
+        <aside>
+          <div className="row">
+            <strong className="eyebrow">Your passage</strong>
+            <button onClick={copy}>Share route</button>
+          </div>
+          {share?.plan === plan && <output>{share.text}</output>}
+          <h1>Plan a sail</h1>
+          <label>
+            From <Harbor plan={plan} change={change} />
+          </label>
+          <label>
+            Boat{' '}
+            <select
+              value={plan.model}
+              onChange={(e) =>
+                change({
+                  model: e.target.value,
+                  length:
+                    boats.find((b) => b[0] === e.target.value)?.[1] ??
+                    plan.length,
+                })
+              }
+            >
+              <option value="">Custom length</option>
+              {boats.map(([name]) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+          {!plan.model && (
+            <label>
+              Length{' '}
+              <input
+                type="range"
+                min="18"
+                max="55"
+                value={plan.length}
+                onChange={(e) => change({ length: +e.target.value })}
+              />
+              {plan.length} ft
+            </label>
+          )}
+          <label>
+            Depart{' '}
+            <select
+              value={depart}
+              onChange={(e) => change({ depart: +e.target.value })}
+            >
+              {times.map((time) => (
+                <option key={time} value={time}>
+                  {day(time)} · {clock(time)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Return via waypoints
+            <input
+              type="checkbox"
+              checked={plan.round}
+              onChange={(e) => change({ round: e.target.checked })}
+            />
+          </label>
+          <p>
+            {points.length === 12
+              ? '12 waypoint limit reached'
+              : 'Tap the map to add a waypoint or choose a harbor.'}
+          </p>
+          <div className="chips">
+            {harbors
+              .filter((h) => h !== harbor)
+              .map((h) => (
+                <button key={h.name} onClick={() => add(h.position)}>
+                  + {h.name}
+                </button>
+              ))}
+          </div>
+          {!!points.length && (
+            <>
+              <div className="row">
+                <h3>
+                  {points.length} waypoint{points.length !== 1 ? 's' : ''}
+                </h3>
+                <button onClick={() => change({ points: [] })}>Clear</button>
+              </div>
+              {points.map((p, i) => (
+                <div key={i} className="row point">
+                  {i + 1}.{' '}
+                  {harbors.find((h) => distance(h.position, p) < 0.01)?.name ??
+                    p[1].toFixed(3) +
+                      '° N, ' +
+                      Math.abs(p[0]).toFixed(3) +
+                      '° W'}
+                  <button
+                    aria-label={'Remove waypoint ' + (i + 1)}
+                    onClick={() =>
+                      change({ points: points.filter((_, j) => j !== i) })
+                    }
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+          <details>
+            <summary>Sailing assumptions</summary>
+            <p>
+              Hull speed {hullSpeed(plan).toFixed(1)} kt from{' '}
+              {plan.model ? 'published waterline' : '85% of length'}. Allow{' '}
+              {harbor.exit} min per harbor exit or return, 1 min per turn and no
+              stopovers. Arrival windows show 15% faster or slower sailing with
+              fixed conditions. Estimated speeds use waypoint-leg midpoint wind,
+              45° tacks and 150° broad reaches. Currents are projected along
+              course only within 2 nm of a station with direction data. No
+              clearance checks.
+            </p>
+          </details>
+        </aside>
+        <div className="chart">
+          <Suspense fallback={<div className="map">Loading map…</div>}>
+            <BayMap
+              notices={feeds.notices}
+              plan={plan}
+              legs={trip.legs}
+              selected={active}
+              add={add}
+            />
+          </Suspense>
+          <div className="legend">
+            <span>– – Direct</span>
+            <span>━━ Projected</span>
+            <span>━━ Selected leg</span>
+          </div>
+          {!points.length ? (
+            <p>Add a destination to compare departures.</p>
+          ) : (
+            <>
+              {trip.error && (
+                <p role="status">
+                  {loading ? 'Getting leg forecasts…' : trip.error}
+                </p>
+              )}
+              {(trip.legs.some((l) => l.land) ||
+                later.legs.some((l) => l.land)) && (
+                <p className="warning">
+                  Possible land crossing in a projection. Add waypoints and
+                  check the NOAA chart before relying on estimates.
+                </p>
+              )}
+              <div className="compare">
+                {[trip, later].map((result, index) => (
+                  <button
+                    key={index}
+                    disabled={index === 1 && !times.includes(depart + hour)}
+                    onClick={() => change({ depart: depart + index * hour })}
+                  >
+                    <strong>
+                      {index ? 'One hour later' : 'Selected'} ·{' '}
+                      {clock(depart + index * hour)}
+                    </strong>
+                    <b>
+                      {plan.round ? 'Back' : 'Arrive'} ~{' '}
+                      {result.arrival
+                        ? eta(
+                            result.arrival -
+                              result.sailingTime * (1 - 1 / 1.15),
+                            depart,
+                          ) +
+                          ' – ' +
+                          eta(
+                            result.arrival +
+                              result.sailingTime * (1 / 0.85 - 1),
+                            depart,
+                          )
+                        : '—'}
+                    </b>
+                    {result.arrival ? (
+                      <span>
+                        {result.nm.toFixed(1)} nm ·{' '}
+                        {Math.round(
+                          (result.arrival - depart - index * hour) / 60000,
+                        )}{' '}
+                        min · {result.legs.filter((l) => l.turn).length}{' '}
+                        maneuvers
+                        <br />
+                        Peak gust forecast{' '}
+                        {number(
+                          result.legs.find((l) => l.wind.gust == null)
+                            ? null
+                            : Math.max(...result.legs.map((l) => l.wind.gust!)),
+                        )}{' '}
+                        kt
+                      </span>
+                    ) : loading ? (
+                      'Updating…'
+                    ) : (
+                      result.error || 'No estimate'
+                    )}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+      <details className="wrap notices">
+        <summary>
+          USCG hazards, construction and safety areas · {feeds.notices.length}{' '}
+          mapped for the next 24 hours from departure{' '}
+          {feeds.partial ? '· Partial coverage' : ''}
+        </summary>
+        <p>
+          Amber areas show selected notices. Check{' '}
+          <a href="https://navcen.uscg.gov/msi">all notices</a> and{' '}
+          <a href="https://nauticalcharts.noaa.gov/enconline/enconline.html">
+            NOAA charts
+          </a>{' '}
+          for permanent hazards and restrictions.
+        </p>
+        {feeds.notices.map((item, i) => (
+          <details key={i}>
+            <summary>{item.properties.title}</summary>
+            <p>{item.properties.description}</p>
+          </details>
+        ))}
+      </details>
+      {leg && (
+        <section className="wrap passage">
+          <div className="row">
+            <h2>Along your route</h2>
+            <label>
+              Leg {active + 1} of {trip.legs.length}{' '}
+              <input
+                aria-label="Explore sailing legs"
+                type="range"
+                min={0}
+                max={trip.legs.length - 1}
+                value={active}
+                onChange={(e) => setSelected(+e.target.value)}
+              />
+            </label>
+          </div>
+          <div className="legs">
+            {trip.legs.map((l, i) => (
+              <button
+                key={i}
+                aria-pressed={i === active}
+                onClick={() => setSelected(i)}
+              >
+                <strong>
+                  {clock(l.start)} · {Math.round(l.heading) % 360}° true
+                </strong>
+                <b>
+                  {l.turn ?? 'Waypoint'} ~ {clock(l.end)}
+                </b>
+                <span>
+                  {l.nm.toFixed(1)} nm · {compass(l.wind.direction)}{' '}
+                  {number(l.wind.wind)} kt
+                </span>
+                <span>
+                  {l.current
+                    ? l.site +
+                      ' (' +
+                      l.current.depth +
+                      ' ft) · ' +
+                      flow(l.current) +
+                      ' kt'
+                    : 'Current unavailable'}
+                  {l.current?.direction == null ? ' · Wind only' : ''}
+                </span>
+              </button>
+            ))}
+          </div>
+          <p>
+            {leg.turn === 'Tack'
+              ? 'Suggested tack to clear the upwind no-go angle.'
+              : leg.turn === 'Gybe'
+                ? 'Suggested gybe to connect two broad reaches.'
+                : 'Direct sailing angle.'}{' '}
+            {trip.legs[active + 1] &&
+              'Next course ' +
+                (Math.round(trip.legs[active + 1].heading) % 360) +
+                '° true.'}
+          </p>
+        </section>
+      )}
+    </>
+  )
+}

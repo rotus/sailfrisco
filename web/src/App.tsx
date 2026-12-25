@@ -78,6 +78,7 @@ export default function App() {
     if (fields.every((key) => plan[key] === update[key])) return
     const next = { ...plan, ...update }
     setPlan(next)
+    if (location.hash && fields.every((key) => key === 'finished')) return
     if (location.hash) history.replaceState(null, '', location.pathname)
     try {
       localStorage.setItem(storage, JSON.stringify(next))

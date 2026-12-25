@@ -180,6 +180,10 @@ it('keeps a shared direct return and the saved plan intact on repeated Start cli
   try {
     render(<App />)
     fireEvent.click(await screen.findByText('Start pin'))
+    fireEvent.click(screen.getByText('Edit route'))
+    expect(location.hash).toBe(shared)
+    expect(localStorage.getItem(key)).toBe(saved)
+    fireEvent.click(screen.getByText('Finish route'))
     expect(location.hash).toBe(shared)
     expect(localStorage.getItem(key)).toBe(saved)
     fireEvent.change(screen.getByLabelText('Return route'), {

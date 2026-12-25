@@ -240,12 +240,13 @@ export default function BayMap({
     function click({ lngLat, originalEvent }: MapMouseEvent) {
       // MapLibre also uses this click to open the station popup.
       const target = originalEvent.target
-      if (
-        target instanceof Element &&
-        target.closest('.tidal-vector, .movable')
-      )
-        return
-      const point: Point = [+lngLat.lng.toFixed(5), +lngLat.lat.toFixed(5)]
+      if (target instanceof Element && target.closest('.tidal-vector')) return
+      const index =
+        target instanceof HTMLElement ? target.dataset.waypoint : undefined
+      const point: Point =
+        index == null
+          ? [+lngLat.lng.toFixed(5), +lngLat.lat.toFixed(5)]
+          : plan.points[Number(index)]
       const beyond = !inspecting && !inPlanningArea(point)
       setOutside(beyond)
       if (!beyond) add(point)
@@ -254,7 +255,7 @@ export default function BayMap({
     return () => {
       map.off('click', click)
     }
-  }, [map, add, inspecting])
+  }, [map, add, inspecting, plan.points])
   const bends = JSON.stringify(legs.filter((l) => l.turn).map((l) => l.to))
   useEffect(() => {
     if (!map) return
@@ -351,7 +352,10 @@ export default function BayMap({
       const el = document.createElement('span')
       el.className = inspecting ? 'pin' : 'pin movable'
       el.textContent = String(index + 1)
-      if (!inspecting) el.title = 'Drag waypoint ' + (index + 1)
+      if (!inspecting) {
+        el.title = 'Drag waypoint ' + (index + 1) + ' or tap to revisit'
+        el.dataset.waypoint = String(index)
+      }
       const marker = new Marker({ element: el, draggable: !inspecting })
         .setLngLat(point)
         .addTo(map)

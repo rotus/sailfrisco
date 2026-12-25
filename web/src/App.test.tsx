@@ -111,7 +111,7 @@ it('switches artwork for each harbor and remembers the selected style', async ()
       .querySelector<HTMLElement>('.hero')!
       .style.getPropertyValue('--scene')
   expect(scene()).toContain('sf-sail.webp')
-  fireEvent.click(screen.getByText('B · Marina map'))
+  fireEvent.click(screen.getByText('Marina map'))
   expect(scene()).toContain('sf-topo.webp')
   fireEvent.change(screen.getByLabelText('Departure harbor'), {
     target: { value: '3' },
@@ -120,7 +120,7 @@ it('switches artwork for each harbor and remembers the selected style', async ()
   await screen.findByText('0.6 mi')
   view.unmount()
   render(<App />)
-  expect(screen.getByText('B · Marina map')).toHaveAttribute(
+  expect(screen.getByText('Marina map')).toHaveAttribute(
     'aria-pressed',
     'true',
   )
@@ -133,6 +133,7 @@ it('closes a multi-stop route without adding a waypoint', async () => {
   fireEvent.click(screen.getByText('+ Tiburon'))
   fireEvent.click(screen.getByText('+ Ayala Cove'))
   expect(screen.getByText('Leg 2 · Ayala Cove')).toBeVisible()
+  expect(screen.queryByText(/Finish ·/)).toBeNull()
   fireEvent.click(screen.getByRole('checkbox'))
   expect(screen.getByText('Leg 3 · Return to harbor')).toBeVisible()
   expect(screen.getByText('2 waypoints')).toBeVisible()

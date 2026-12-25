@@ -8,6 +8,7 @@ import {
   compass,
   distance,
   harbors,
+  isHomecoming,
   harborStops,
   stopName,
   hour,
@@ -60,10 +61,7 @@ export default function Planner({
   const segments = trip.legs.filter((l) => l.routeIndex === active)
   const next = trip.legs.find((l) => l.routeIndex === active + 1)
   const harbor = harbors[plan.harbor]
-  const finish = plan.round
-    ? harbor.name
-    : points.length &&
-      (stopName(points[points.length - 1]) ?? 'Waypoint ' + points.length)
+  const home = isHomecoming(plan)
   function add(p: Point) {
     if (
       points.length < 12 &&
@@ -274,7 +272,14 @@ export default function Planner({
           {!!points.length && (
             <div className="route-ends">
               <span>Start · {harbor.name}</span>
-              <span className="finish">Finish · {finish}</span>
+              {home ? (
+                <span className="finish">Finish · {harbor.name}</span>
+              ) : (
+                <span>
+                  Waypoint {points.length} ·{' '}
+                  {stopName(points[points.length - 1]) ?? 'Last plotted'}
+                </span>
+              )}
             </div>
           )}
           <div className="legend">
@@ -408,8 +413,8 @@ export default function Planner({
                       ? (stopName(to) ?? 'Waypoint ' + destination)
                       : 'Return to harbor'}
                   </strong>
-                  {i === count - 1 && (
-                    <span className="finish">Finish · {finish}</span>
+                  {home && i === count - 1 && (
+                    <span className="finish">Finish · {harbor.name}</span>
                   )}
                   {last ? (
                     <>

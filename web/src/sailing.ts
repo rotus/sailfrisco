@@ -92,10 +92,16 @@ export const harborStops: {
     url: 'https://angelisland.org/visitor-information/boating-camping/',
   },
 ]
+export const destinations = [...harbors, ...harborStops]
+export function isHomecoming(plan: Plan) {
+  const last = plan.points.at(-1)
+  return (
+    !!last &&
+    (plan.round || distance(last, harbors[plan.harbor].position) < 0.01)
+  )
+}
 export function stopName(point: Point) {
-  return [...harbors, ...harborStops].find(
-    (h) => distance(h.position, point) < 0.01,
-  )?.name
+  return destinations.find((h) => distance(h.position, point) < 0.01)?.name
 }
 export const sites: { id: string; name: string; position: Point }[] = [
   { id: 'SFB1204', name: 'SW Alcatraz', position: [-122.432, 37.81425] },

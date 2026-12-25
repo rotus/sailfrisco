@@ -342,13 +342,13 @@ export function Conditions({
                 aria-pressed={art === 'sail'}
                 onClick={() => chooseArt('sail')}
               >
-                A · Under sail
+                Under sail
               </button>
               <button
                 aria-pressed={art === 'topo'}
                 onClick={() => chooseArt('topo')}
               >
-                B · Marina map
+                Marina map
               </button>
             </div>
           </div>

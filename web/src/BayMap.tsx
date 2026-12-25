@@ -9,8 +9,12 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Notice } from './feeds'
 import bay from './bay.json'
+import WindLines from './WindLines'
 import {
   distance,
+  destinations,
+  isHomecoming,
+  stopName,
   harbors,
   route,
   type Plan,
@@ -19,16 +23,10 @@ import {
 } from './sailing'
 
 const places: [string, Point][] = [
-  ['San Francisco', [-122.435, 37.79]],
-  ['Sausalito', [-122.497, 37.857]],
   ['Angel Island', [-122.433, 37.86]],
   ['Alcatraz', [-122.423, 37.826]],
-  ['Berkeley', [-122.29, 37.865]],
-  ['Alameda', [-122.287, 37.775]],
   ['Treasure Island', [-122.37, 37.825]],
-  ['Richmond', [-122.34, 37.922]],
   ['Golden Gate', [-122.478, 37.82]],
-  ['Tiburon', [-122.464, 37.89]],
   ['Oakland', [-122.27, 37.811]],
   ['Raccoon Strait', [-122.44, 37.873]],
 ]
@@ -50,6 +48,7 @@ export default function BayMap({
 }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<Map>()
+  const [showWind, setShowWind] = useState(false)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let view: Map
@@ -188,9 +187,10 @@ export default function BayMap({
   useEffect(() => {
     if (!map) return
     const bounds = new LngLatBounds([-122.49, 37.794], [-122.32, 37.89])
+    for (const { position } of destinations) bounds.extend(position)
     for (const point of route(plan)) bounds.extend(point)
     map.fitBounds(bounds, {
-      padding: { left: 75, right: 75, top: 35, bottom: 35 },
+      padding: { left: 75, right: 75, top: 68, bottom: 78 },
       duration: 0,
     })
   }, [map, plan.harbor, plan.points]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -200,32 +200,51 @@ export default function BayMap({
       .getSource<GeoJSONSource>('notices')
       ?.setData({ type: 'FeatureCollection', features: notices })
     const markers: Marker[] = []
-    function pin(point: Point, label: string, style: string) {
-      const isStart = style.startsWith('start')
-      const el = document.createElement(isStart ? 'button' : 'span')
+    const start = harbors[plan.harbor]
+    const home = isHomecoming(plan)
+    for (const harbor of destinations) {
+      const isStart = harbor === start
+      const visits = plan.points.flatMap((p, i) =>
+        distance(p, harbor.position) < 0.01 ? [i + 1] : [],
+      )
+      const el = document.createElement('button')
+      el.className = 'harbor-pin'
+      const label = document.createElement('span')
+      if (harbor.name === 'Tiburon') el.classList.add('west')
+      if (harbor.name === 'Ayala Cove') el.classList.add('east')
+      if (harbor.name === 'Berkeley' || harbor.name === 'Tiburon')
+        el.classList.add('above')
       if (isStart) {
-        el.title = 'Return directly to start'
-        el.onclick = (event) => {
-          event.stopPropagation()
-          if (plan.points.length) returnToStart()
-        }
+        el.classList.add('start')
+        if (home) label.classList.add('finish')
+        label.textContent =
+          (home ? 'Start / Finish' : 'Start') + ' · ' + harbor.name
+        el.title = 'Return directly to ' + harbor.name
+      } else {
+        if (visits.length) el.classList.add('visited')
+        label.textContent =
+          (visits.length ? visits.join(', ') + ' · ' : '') + harbor.name
+        el.title = 'Add ' + harbor.name
       }
+      el.append(label)
+      el.onclick = (event) => {
+        event.stopPropagation()
+        if (isStart) {
+          if (plan.points.length) returnToStart()
+        } else add(harbor.position)
+      }
+      markers.push(
+        new Marker({ element: el }).setLngLat(harbor.position).addTo(map),
+      )
+    }
+    function pin(point: Point, label: string, style: string) {
+      const el = document.createElement('span')
       el.className = 'pin ' + style
       el.textContent = label
       markers.push(new Marker({ element: el }).setLngLat(point).addTo(map!))
     }
-    const start = harbors[plan.harbor].position
-    const last = plan.points.at(-1)
-    const home = last && (plan.round || distance(last, start) < 0.01)
-    pin(
-      start,
-      home ? 'Start / Finish' : 'Start',
-      home ? 'start finish' : 'start',
-    )
     plan.points.forEach((point, i) => {
-      if (distance(point, start) < 0.01) return
-      const finish = !home && i === plan.points.length - 1
-      pin(point, finish ? 'Finish' : String(i + 1), finish ? 'finish' : '')
+      if (!stopName(point)) pin(point, String(i + 1), '')
     })
     legs.forEach((l) => {
       if (l.turn) pin(l.to, l.turn, 'turn')
@@ -257,10 +276,21 @@ export default function BayMap({
         })),
     })
     return () => markers.forEach((m) => m.remove())
-  }, [map, plan, legs, selected, notices, returnToStart])
+  }, [map, plan, legs, selected, notices, returnToStart, add])
   return (
     <div className="map">
       <div ref={container} className="canvas" />
+      {map && (
+        <div className="wind-control">
+          <button
+            aria-pressed={showWind}
+            onClick={() => setShowWind(!showWind)}
+          >
+            Wind lines
+          </button>
+          {showWind && <WindLines map={map} depart={plan.depart} />}
+        </div>
+      )}
       {failed && (
         <p>Map needs WebGL. Use the harbor shortcuts to plot a trip.</p>
       )}

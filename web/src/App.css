@@ -344,6 +344,52 @@ output {
 .map .maplibregl-canvas {
   cursor: crosshair;
 }
+.wind-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.wind-control {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 20px;
+  padding: 3px;
+  background: #fffefaed;
+  box-shadow: 0 1px 6px #102f3c30;
+  font-size: 13px;
+}
+.wind-control button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 18px;
+  padding: 7px 10px;
+}
+.wind-control button::before {
+  content: '';
+  width: 24px;
+  height: 14px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 7px, white 4px, transparent 5px) #779098;
+}
+.wind-control button[aria-pressed='true'] {
+  background: var(--ink);
+  color: white;
+}
+.wind-control button[aria-pressed='true']::before {
+  background: radial-gradient(circle at 17px, var(--ink) 4px, transparent 5px)
+    #b7ede1;
+}
+.wind-control span {
+  padding-right: 10px;
+}
 .mapkey {
   position: absolute;
   bottom: 0;
@@ -403,15 +449,62 @@ output {
 .pin {
   white-space: nowrap;
 }
-.pin.finish,
-.pin.start {
+.map .harbor-pin {
+  background: white;
+  color: var(--ink);
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 3px solid var(--teal);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #102f3c55;
+  pointer-events: auto;
+  z-index: 1;
+}
+.harbor-pin span {
+  position: absolute;
+  top: 13px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fffefaf2;
+  border-radius: 5px;
+  font:
+    600 12px 'DM Sans',
+    sans-serif;
+  padding: 3px 6px;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px #102f3c22;
+}
+.harbor-pin.west span {
+  transform: translateX(-75%);
+}
+.harbor-pin.east span {
+  transform: translateX(-15%);
+}
+.harbor-pin.above span {
+  top: auto;
+  bottom: 13px;
+}
+.harbor-pin.visited,
+.harbor-pin.visited span,
+.harbor-pin:hover span {
+  background: var(--teal);
+  color: white;
+}
+.map .harbor-pin.start,
+.harbor-pin.start span {
+  background: var(--ink);
+  color: white;
   z-index: 2;
 }
-.pin.start,
-.pin.start:hover:enabled {
-  color: white;
-  pointer-events: auto;
-  background: var(--ink);
+.map .harbor-pin.start {
+  border-color: #ffae70;
+  width: 19px;
+  height: 19px;
+}
+.harbor-pin.start span {
+  white-space: normal;
+  width: 110px;
 }
 .pin.turn {
   background: #aa431f;

@@ -535,9 +535,74 @@ footer a {
 .return-check input:checked::before {
   transform: translateX(19px);
 }
+.planner-alerts {
+  padding-top: 16px;
+}
 .chart-actions {
+  position: relative;
   display: flex;
-  gap: 8px;
+  margin-left: auto;
+  gap: 12px;
+}
+.chart-actions button {
+  color: white;
+  background: #244855;
+  border: 0;
+  border-radius: 10px;
+  padding: 0 18px;
+  height: 40px;
+  white-space: nowrap;
+}
+.chart-actions .mode {
+  color: var(--ink);
+  background: #99e0ce;
+}
+.chart-actions button:hover:enabled {
+  color: var(--ink);
+  background: white;
+}
+.chart-actions output {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  background: var(--ink);
+  padding: 8px 12px;
+  max-height: 35vh;
+  overflow: auto;
+  max-width: min(84vw, 420px);
+  width: max-content;
+  font-size: 14px;
+  border-radius: 8px;
+  z-index: 5;
+}
+@media (max-width: 960px) {
+  nav:has(.chart-actions) {
+    gap: 16px;
+  }
+  nav:has(.chart-actions) strong {
+    margin-right: 0;
+  }
+  .chart-actions {
+    gap: 8px;
+  }
+  .chart-actions button {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 760px) {
+  nav:has(.chart-actions) {
+    flex-wrap: wrap;
+    row-gap: 0;
+    column-gap: 6px;
+  }
+  .chart-actions {
+    width: 100%;
+    justify-content: flex-end;
+    padding-block: 8px;
+  }
+  .chart-actions button {
+    height: 34px;
+  }
 }
 .route-overview {
   display: grid;
@@ -825,9 +890,35 @@ output {
   background: #aa431f;
 }
 .legend {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  bottom: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
   justify-content: center;
   font-size: 13px;
-  margin: 12px 0;
+  font-weight: 600;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fffefaef;
+  box-shadow: 0 1px 6px #102f3c30;
+}
+@container (max-width: 600px) {
+  .map-stage .legend {
+    bottom: 48px;
+    gap: 8px;
+    font-size: 11px;
+    padding: 6px 8px;
+  }
+  .map-stage .extent {
+    bottom: 84px;
+  }
+  .map-stage .extent-notice {
+    bottom: 130px;
+  }
 }
 .legend span:nth-child(2) {
   color: var(--teal);
@@ -1012,16 +1103,6 @@ output {
   }
   .leg-list button span:nth-child(3) {
     text-align: right;
-  }
-  .chart-toolbar .legend {
-    order: 3;
-    width: 100%;
-    margin: 4px 0;
-    font-size: 12px;
-    gap: 10px;
-  }
-  .chart-actions {
-    gap: 0;
   }
   .map {
     min-height: 380px;

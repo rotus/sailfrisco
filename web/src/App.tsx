@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { boats, harbors, hour, inPlanningArea, type Plan } from './sailing'
 import { useFeeds } from './feeds'
 import { Conditions, HarborWeather, Timeline, WindOutlook } from './Conditions'
-import Planner from './Planner'
+import Planner, { RouteActions } from './Planner'
 import './App.css'
 
 const storage = 'sailfrisco.plan.v1'
@@ -135,14 +135,29 @@ export default function App() {
           <button aria-pressed={planning} onClick={() => setPlanning(true)}>
             Plan a sail
           </button>
-          {!planning && <HarborWeather feeds={feeds} />}
-          <WindOutlook feeds={feeds} />
+          {planning ? (
+            <RouteActions plan={plan} change={change} />
+          ) : (
+            <>
+              <HarborWeather feeds={feeds} />
+              <WindOutlook feeds={feeds} />
+            </>
+          )}
         </nav>
       </header>
       <main>
         {planning ? (
           <>
-            {advisories}
+            {advisories && (
+              <div className="wrap planner-alerts">
+                <aside
+                  className="conditions-alerts"
+                  aria-label="Marine advisories"
+                >
+                  {advisories}
+                </aside>
+              </div>
+            )}
             {warnings}
             <Planner plan={plan} change={change} feeds={feeds} />
             {timeline}

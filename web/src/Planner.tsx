@@ -38,6 +38,57 @@ function eta(time: number | null, depart: number) {
     ? (day(time) === day(depart) ? '' : day(time) + ' ') + clock(time)
     : '—'
 }
+function inspectingRoute(plan: Plan) {
+  return plan.points.length > 0 && (plan.finished ?? isHomecoming(plan))
+}
+
+export function RouteActions({
+  plan,
+  change,
+}: {
+  plan: Plan
+  change: (update: Partial<Plan>) => void
+}) {
+  const inspecting = inspectingRoute(plan)
+  const [share, setShare] = useState<{ plan: Plan; text: string }>()
+  useEffect(() => {
+    if (share?.text !== 'Link copied') return
+    const timer = setTimeout(() => setShare(undefined), 2500)
+    return () => clearTimeout(timer)
+  }, [share])
+  async function copy() {
+    const url = new URL(location.href)
+    url.hash = encodeURIComponent(JSON.stringify(plan))
+    try {
+      await navigator.clipboard.writeText(url.href)
+      setShare({ plan, text: 'Link copied' })
+    } catch {
+      setShare({ plan, text: url.href })
+    }
+  }
+  return (
+    <div className="chart-actions">
+      <button onClick={copy}>Share route</button>
+      {plan.points.length > 0 && (
+        <button
+          className="mode"
+          onClick={() => change({ finished: !inspecting })}
+        >
+          {inspecting ? 'Edit route' : 'Finish route'}
+        </button>
+      )}
+      {share?.plan === plan && (
+        <output>
+          {share.text}
+          {share.text !== 'Link copied' && (
+            <button onClick={() => setShare(undefined)}>Dismiss</button>
+          )}
+        </output>
+      )}
+    </div>
+  )
+}
+
 export default function Planner({
   plan,
   change,
@@ -48,7 +99,6 @@ export default function Planner({
   feeds: Feeds
 }) {
   const [selected, setSelected] = useState(0)
-  const [share, setShare] = useState<{ plan: Plan; text: string }>()
   const { weather, currents, loading } = feeds
   const { points, depart } = plan
   const [trip, later] = useMemo(
@@ -92,7 +142,7 @@ export default function Planner({
     maneuver?.following ?? trip.legs.find((l) => l.routeIndex === active + 1)
   const harbor = harbors[plan.harbor]
   const home = isHomecoming(plan)
-  const inspecting = count > 0 && (plan.finished ?? home)
+  const inspecting = inspectingRoute(plan)
   function mapClick(point: Point) {
     if (inspecting) selectLeg(nearestLeg(point, stops, trip.legs, active), true)
     else add(point)
@@ -104,16 +154,6 @@ export default function Planner({
     ) {
       setSelected(points.length)
       change({ points: [...points, p], finished: false })
-    }
-  }
-  async function copy() {
-    const url = new URL(location.href)
-    url.hash = encodeURIComponent(JSON.stringify(plan))
-    try {
-      await navigator.clipboard.writeText(url.href)
-      setShare({ plan, text: 'Link copied' })
-    } catch {
-      setShare({ plan, text: url.href })
     }
   }
   const times = Array.from(
@@ -216,25 +256,6 @@ export default function Planner({
           )}
         </div>
         <div className="chart">
-          <div className="chart-toolbar">
-            <div className="legend">
-              <span>– – Direct</span>
-              <span>━━ Projected</span>
-              <span>━━ Selected leg</span>
-            </div>
-            <div className="chart-actions">
-              <button onClick={copy}>Share route</button>
-              {count > 0 && (
-                <button
-                  className="mode"
-                  onClick={() => change({ finished: !inspecting })}
-                >
-                  {inspecting ? 'Edit route' : 'Finish route'}
-                </button>
-              )}
-            </div>
-          </div>
-          {share?.plan === plan && <output>{share.text}</output>}
           <div className="planning-row">
             {count > 0 ? (
               <LegPanel
@@ -255,6 +276,11 @@ export default function Planner({
               </section>
             )}
             <div className="map-stage">
+              <div className="legend">
+                <span>– – Direct</span>
+                <span>━━ Projected</span>
+                <span>━━ Selected leg</span>
+              </div>
               <Suspense fallback={<div className="map">Loading map…</div>}>
                 <BayMap
                   currents={currents}

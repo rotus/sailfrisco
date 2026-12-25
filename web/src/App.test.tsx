@@ -451,4 +451,13 @@ it('groups duplicate Bay advisories beside the hourly forecast', async () => {
   )
   fireEvent.click(within(notices).getByText('Gale Warning'))
   expect(within(notices).getByText('Gale until noon')).toBeVisible()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Plan a sail' }))
+  const marine = await screen.findByLabelText('Marine advisories')
+  expect(marine).toHaveClass('conditions-alerts')
+  expect(marine).toHaveTextContent('Gale Warning')
+  expect(
+    within(screen.getByRole('navigation')).getByText('Share route'),
+  ).toBeVisible()
+  expect(screen.getByText(/━━ Selected leg/).closest('.map-stage')).toBeTruthy()
 })

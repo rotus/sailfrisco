@@ -303,7 +303,7 @@ output {
   flex: 1;
   background: #cbe6e5;
 }
-.canvas {
+.map > .canvas {
   position: absolute;
   inset: 0;
 }

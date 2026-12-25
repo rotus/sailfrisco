@@ -15,6 +15,7 @@ import {
   harbors,
   hour,
   hullSpeed,
+  reachSpeed,
   inBay,
   midpoint,
   nearestLeg,
@@ -352,4 +353,14 @@ it('recognizes Tomales water but skips unreachable detours from the Gate', () =>
   const point: Point = [-122.83549, 38.09149]
   expect(inBay(point)).toBe(true)
   expect(sailingPath(harbors[0].position, point, 270)).toBeUndefined()
+})
+
+it('distinguishes 15 nm reaches below the hull caps and preserves calm wind', () => {
+  const times = ['J/24', 'Beneteau Oceanis 51.1'].map((model) => {
+    const hull = hullSpeed({ ...plan, model })
+    expect(reachSpeed(hull, 0)).toBe(0)
+    expect(reachSpeed(hull, 25)).toBeCloseTo(hull * 0.88)
+    return (15 / reachSpeed(hull, 10)) * 60
+  })
+  expect(times.map(Math.round)).toEqual([183, 147])
 })

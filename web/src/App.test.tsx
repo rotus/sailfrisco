@@ -421,3 +421,32 @@ it('loads a shared offshore route with coastal alerts and GPS waypoints', async 
     history.replaceState(null, '', location.pathname)
   }
 })
+
+it('groups duplicate Bay advisories beside the hourly forecast', async () => {
+  const alert = {
+    id: 'one',
+    event: 'Gale Warning',
+    headline: 'Gale until noon',
+    expires: new Date(Date.now() + hour).toISOString(),
+  }
+  const normal = fetch
+  vi.stubGlobal('fetch', (url: string) =>
+    url.includes('alerts')
+      ? Promise.resolve({
+          ok: true,
+          json: async () => ({
+            data: { alerts: [alert] },
+            updated: Date.now(),
+          }),
+        })
+      : normal(url),
+  )
+  render(<App />)
+  const notices = await screen.findByLabelText('Bay advisories')
+  expect(notices).toHaveTextContent('NWS · 1 notice')
+  expect(notices.parentElement).toContainElement(
+    screen.getByLabelText('Forecast window'),
+  )
+  fireEvent.click(within(notices).getByText('Gale Warning'))
+  expect(within(notices).getByText('Gale until noon')).toBeVisible()
+})

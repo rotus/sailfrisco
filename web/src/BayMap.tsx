@@ -7,7 +7,8 @@ import {
   type GeoJSONSource,
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import type { Notice } from './feeds'
+import CurrentLines from './CurrentLines'
+import type { Feeds, Notice } from './feeds'
 import WindLines, { WindControl } from './WindLines'
 import {
   crosses,
@@ -41,6 +42,7 @@ const places: [string, Point][] = [
 ]
 type Props = {
   inspecting: boolean
+  currents: Feeds['currents']
   notices: Notice[]
   plan: Plan
   legs: Leg[]
@@ -51,6 +53,7 @@ type Props = {
 export default function BayMap({
   inspecting,
   notices,
+  currents,
   plan,
   legs,
   selected,
@@ -59,6 +62,7 @@ export default function BayMap({
 }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<Map>()
+  const [showCurrents, setShowCurrents] = useState(false)
   const first = legs.find((l) => l.routeIndex === selected)
   // A stalled course still has a known start if we reached its previous mark.
   const forecastTime = !plan.points.length
@@ -393,13 +397,36 @@ export default function BayMap({
     <div className={inspecting ? 'map inspecting' : 'map'}>
       <div ref={container} className="canvas" />
       {map && (
-        <WindControl key={inspecting ? 'inspect' : 'plot'} initial={inspecting}>
-          {forecastTime == null ? (
-            <span>Leg time unavailable</span>
-          ) : (
-            <WindLines map={map} depart={forecastTime} anchor={anchor} />
-          )}
-        </WindControl>
+        <div className="map-layers">
+          <WindControl
+            key={inspecting ? 'inspect' : 'plot'}
+            initial={inspecting}
+          >
+            {forecastTime == null ? (
+              <span>Leg time unavailable</span>
+            ) : (
+              <WindLines map={map} depart={forecastTime} anchor={anchor} />
+            )}
+          </WindControl>
+          <div className="wind-control">
+            <button
+              aria-pressed={showCurrents}
+              onClick={() => setShowCurrents(!showCurrents)}
+            >
+              Current lines
+            </button>
+            {showCurrents &&
+              (forecastTime == null ? (
+                <span>Leg time unavailable</span>
+              ) : (
+                <CurrentLines
+                  map={map}
+                  currents={currents}
+                  time={forecastTime}
+                />
+              ))}
+          </div>
+        </div>
       )}
       {map && (
         <button

@@ -113,11 +113,68 @@ nav .outlook {
 .warning + .warning {
   border-top: 1px solid #eed7b1;
 }
+.warning > summary > span::before {
+  content: ' · ';
+}
+.conditions-row {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(16px, 2vw, 32px);
+  padding-top: 22px;
+}
+.conditions-row .timeline {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.conditions-alerts {
+  flex: 0 0 clamp(216px, 20%, 280px);
+  overflow-wrap: anywhere;
+}
 .conditions-alerts .warning {
-  margin-top: 16px;
-  border-left: 3px solid #cc7128;
-  border-radius: 4px;
-  padding: 12px 16px;
+  background: #fbe9e6;
+  color: #863f39;
+  border-radius: 14px;
+  padding: 18px;
+  line-height: 1.45;
+  white-space: normal;
+}
+.conditions-alerts summary strong {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+.conditions-alerts summary span {
+  display: block;
+  margin-top: 10px;
+  font-size: 19px;
+  line-height: 1.2;
+}
+.conditions-alerts summary span::before {
+  content: none;
+}
+.conditions-alerts details details {
+  margin-top: 14px;
+  border-top: 1px solid #e8c7c0;
+  padding-top: 12px;
+  white-space: pre-line;
+}
+@media (max-width: 840px) {
+  .conditions-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .conditions-alerts .warning {
+    padding: 12px 16px;
+  }
+  .conditions-alerts summary span {
+    display: inline;
+    font-size: 14px;
+  }
+  .conditions-alerts summary span::before {
+    content: ' · ';
+  }
 }
 .passage .row {
   flex-wrap: wrap;
@@ -603,11 +660,17 @@ output {
   height: 100%;
   pointer-events: none;
 }
-.wind-control {
+.map-layers {
   position: absolute;
   top: 10px;
   left: 10px;
   z-index: 3;
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  max-width: calc(100% - 20px);
+}
+.wind-control {
   display: flex;
   align-items: center;
   gap: 8px;

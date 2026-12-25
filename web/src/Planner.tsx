@@ -21,6 +21,7 @@ import {
   stopName,
   hour,
   hullSpeed,
+  reachSpeed,
   route,
   sail,
   type Plan,
@@ -256,6 +257,7 @@ export default function Planner({
             <div className="map-stage">
               <Suspense fallback={<div className="map">Loading map…</div>}>
                 <BayMap
+                  currents={currents}
                   notices={feeds.notices}
                   plan={plan}
                   legs={trip.legs}
@@ -688,7 +690,12 @@ function TripSummary({
         <summary>Sailing assumptions</summary>
         <p>
           Hull speed {hullSpeed(plan).toFixed(1)} kt from{' '}
-          {plan.model ? 'published waterline' : '85% of length'}. Allow{' '}
+          {plan.model ? 'published waterline' : '85% of length'}. In 10 kt of
+          wind on a beam reach, estimate{' '}
+          {reachSpeed(hullSpeed(plan), 10).toFixed(1)} kt through water. Speed
+          scales with the square root of the hull speed relative to a Catalina
+          30, capped at 88% of hull speed before angle adjustments. This
+          approximation omits individual sail plans and trim. Allow{' '}
           {harbor.exit} min per harbor exit or return, 1 min per turn and no
           stopovers. Arrival windows include departures simulated at 15% faster
           and slower speeds through water. The planner holds the starting wind

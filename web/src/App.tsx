@@ -83,23 +83,28 @@ export default function App() {
       setSaved(false)
     }
   }
+  const advisories = feeds.alerts.length > 0 && (
+    <details className="warning">
+      <summary>
+        <strong>
+          NWS · {feeds.alerts.length}{' '}
+          {feeds.alerts.length === 1 ? 'notice' : 'notices'}
+        </strong>
+        {[...new Set(feeds.alerts.map((a) => a.event))].map((event) => (
+          <span key={event}>{event}</span>
+        ))}
+      </summary>
+      {feeds.alerts.map((a) => (
+        <details key={a.id}>
+          <summary>{a.headline}</summary>
+          <p>{a.areaDesc}</p>
+          {a.description}
+        </details>
+      ))}
+    </details>
+  )
   const warnings = (
     <>
-      {feeds.alerts.length > 0 && (
-        <details className="warning">
-          <summary>
-            NWS · {[...new Set(feeds.alerts.map((a) => a.event))].join(' · ')} —{' '}
-            {feeds.alerts.length} current Bay notices
-          </summary>
-          {feeds.alerts.map((a) => (
-            <details key={a.id}>
-              <summary>{a.headline}</summary>
-              <p>{a.areaDesc}</p>
-              {a.description}
-            </details>
-          ))}
-        </details>
-      )}
       {!!feeds.missing.length && (
         <div className="warning">
           Unavailable or stale ·{' '}
@@ -113,6 +118,9 @@ export default function App() {
         </div>
       )}
     </>
+  )
+  const timeline = (
+    <Timeline key={plan.harbor} plan={plan} change={change} feeds={feeds} />
   )
   return (
     <>
@@ -132,9 +140,13 @@ export default function App() {
         </nav>
       </header>
       <main>
-        {planning && warnings}
         {planning ? (
-          <Planner plan={plan} change={change} feeds={feeds} />
+          <>
+            {advisories}
+            {warnings}
+            <Planner plan={plan} change={change} feeds={feeds} />
+            {timeline}
+          </>
         ) : (
           <Conditions
             plan={plan}
@@ -142,10 +154,20 @@ export default function App() {
             feeds={feeds}
             open={() => setPlanning(true)}
           >
+            <div className="conditions-row wrap">
+              {advisories && (
+                <aside
+                  className="conditions-alerts"
+                  aria-label="Bay advisories"
+                >
+                  {advisories}
+                </aside>
+              )}
+              {timeline}
+            </div>
             {warnings}
           </Conditions>
         )}
-        <Timeline key={plan.harbor} plan={plan} change={change} feeds={feeds} />
       </main>
       <footer>
         <div className="wrap">

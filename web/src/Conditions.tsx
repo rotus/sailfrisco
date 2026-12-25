@@ -488,8 +488,8 @@ export function Conditions({
           </div>
         </div>
       </section>
+      {children}
       <div className="wrap">
-        <div className="conditions-alerts">{children}</div>
         <div className="observation">
           <strong>San Francisco station · NOAA</strong>{' '}
           {observed

@@ -132,6 +132,15 @@ export const sites: { id: string; name: string; position: Point }[] = [
   { id: 'SFB1212', name: 'Raccoon Strait', position: [-122.44197, 37.87192] },
   { id: 'SFB1213', name: 'Oakland Channel', position: [-122.3183, 37.795] },
   { id: 'SFB1218', name: 'Emeryville', position: [-122.32537, 37.84332] },
+  { id: 'SFB1201', name: 'Bay Entrance', position: [-122.502, 37.8106] },
+  { id: 'SFB1202', name: 'Golden Gate NE', position: [-122.46202, 37.82922] },
+  { id: 'SFB1220', name: 'Point Bonita', position: [-122.5184, 37.8011] },
+  { id: 'SFB1309', name: 'Point Chauncey E', position: [-122.41878, 37.89082] },
+  { id: 'SFB1310', name: 'Point Chauncey N', position: [-122.44607, 37.9153] },
+  { id: 'SFB1312', name: 'Point San Pablo', position: [-122.43913, 37.96888] },
+  { id: 'SFB1314', name: 'Pinole Point', position: [-122.37715, 38.03083] },
+  { id: 'SFB1316', name: 'Davis Point', position: [-122.27668, 38.0619] },
+  { id: 'SFB1318', name: 'Carquinez Bridge', position: [-122.22753, 38.06237] },
 ]
 // Waterline in feet from SailboatData model specifications; 22 Sport from Catalina's brochure.
 export const boats: [string, number, number][] = [
@@ -162,6 +171,12 @@ export function hullSpeed(plan: Plan) {
   const waterline =
     boats.find((b) => b[0] === plan.model)?.[2] ?? plan.length * 0.85
   return 1.34 * Math.sqrt(waterline)
+}
+// Anchor the light-air estimate to the Catalina 30 (25 ft waterline).
+// Use partial hull-speed scaling below the cap, since sail loading is unknown.
+export function reachSpeed(hull: number, wind: number) {
+  const response = 0.52 * Math.sqrt(hull / 6.7)
+  return Math.min(hull * 0.88, wind * response)
 }
 export function at<T extends { time: number }>(
   series: T[],
@@ -552,7 +567,7 @@ function boardTime(
   nm: number,
   heading: number,
   windFrom: number,
-  speedLimit: number,
+  hull: number,
   forecast: Weather[],
   currents: Current[],
   deadline: number,
@@ -575,8 +590,7 @@ function boardTime(
         ? 0
         : Math.abs(current.speed) *
           Math.cos((heading - current.direction) * rad)
-    const throughWater =
-      Math.min(speedLimit, wind * 0.52) * efficiency * speedFactor
+    const throughWater = reachSpeed(hull, wind) * efficiency * speedFactor
     const overGround = throughWater + projected
     if (throughWater <= 0 || overGround <= 0) {
       const reason =
@@ -619,7 +633,7 @@ export function sail(
   let error = ''
   let landCrossing = false
   let blocked = false
-  const speedLimit = hullSpeed(plan) * 0.88
+  const hull = hullSpeed(plan)
   let failedLeg: number | null = null
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1],
@@ -657,7 +671,7 @@ export function sail(
         nm,
         heading,
         wind.direction,
-        speedLimit,
+        hull,
         forecast,
         localCurrents,
         plan.depart + 24 * hour,

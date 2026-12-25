@@ -20,6 +20,15 @@ const bins = {
     SFB1212: 9,
     SFB1213: 12,
     SFB1218: 1,
+    SFB1201: 26,
+    SFB1202: 17,
+    SFB1220: 13,
+    SFB1309: 11,
+    SFB1310: 9,
+    SFB1312: 16,
+    SFB1314: 9,
+    SFB1316: 9,
+    SFB1318: 9,
 };
 const date = (offset) => new Date(Date.now() + offset * 86400000)
     .toISOString()
@@ -204,7 +213,7 @@ feed('tides', 360, async (id) => {
 });
 feed('current', 360, async (id) => {
     const site = z
-        .enum(['SFB1203', 'SFB1204', 'SFB1210', 'SFB1212', 'SFB1213', 'SFB1218'])
+        .custom((value) => typeof value === 'string' && Object.hasOwn(bins, value))
         .parse(id);
     const data = await noaa({
         product: 'currents_predictions',

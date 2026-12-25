@@ -24,13 +24,26 @@
 .chart-toolbar .mode:hover {
   background: var(--teal);
 }
-.planning-row {
+.planning-row,
+.chart-toolbar {
   display: grid;
+  gap: 0;
+  padding-inline: 0;
   grid-template-columns: clamp(252px, 21%, 320px) minmax(0, 1fr) clamp(
       230px,
       19%,
       300px
     );
+}
+.chart-toolbar .legend {
+  grid-column: 2;
+  justify-self: center;
+}
+.chart-actions {
+  justify-self: center;
+  flex-wrap: wrap;
+}
+.planning-row {
   border-block: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
 }
@@ -347,6 +360,11 @@
   color: white;
 }
 @media (max-width: 930px) {
+  .chart-toolbar {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+  }
   .planning-row {
     grid-template-columns: 1fr 1fr;
   }
@@ -412,5 +430,61 @@
   .timeline-controls {
     font-size: 12px;
     gap: 6px;
+  }
+}
+
+.flood {
+  color: #1558b6;
+}
+.ebb {
+  color: #872785;
+}
+.tidal-vector {
+  width: 10px;
+  height: 10px;
+  display: grid;
+  place-items: center;
+  background: currentColor;
+  border: 2px solid white;
+  border-radius: 50%;
+  cursor: help;
+}
+.tidal-vector.slack {
+  color: #546677;
+}
+.tidal-vector span {
+  position: absolute;
+  background: #fffefae8;
+  border-radius: 6px;
+  padding: 1px 4px;
+  font: 700 11px/1.25 system-ui;
+}
+.tidal-vector .flow-line {
+  position: absolute;
+  width: 4px;
+  background: repeating-linear-gradient(
+    to bottom,
+    currentColor 0 6px,
+    transparent 6px 10px
+  );
+  filter: drop-shadow(0 0 1px white);
+  animation: tidal-flow 1s linear infinite;
+}
+.flow-line::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: -5px;
+  border-inline: 7px solid transparent;
+  border-bottom: 10px solid currentColor;
+}
+@keyframes tidal-flow {
+  to {
+    background-position-y: -10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tidal-vector .flow-line {
+    animation: none;
   }
 }

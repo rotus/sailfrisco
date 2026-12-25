@@ -351,7 +351,10 @@ export default function Planner({
                   </strong>
                   {last ? (
                     <>
-                      <b>Arrive ~ {clock(last.end)}</b>
+                      <b>
+                        Arrive ~{' '}
+                        {eta(destination ? last.end : trip.arrival, depart)}
+                      </b>
                       {courses.map((l, j) => (
                         <span key={j}>
                           {clock(l.start)} · {Math.round(l.heading) % 360}° true

@@ -703,8 +703,10 @@ function TripSummary({
           and local current every 30 minutes, and uses 45° tacks and 150° broad
           reaches. The planner tries shorter boards and detours around mapped
           land. It checks approximate shorelines only. Currents are projected
-          along course only within 2 nm of a station with direction data. No
-          clearance checks.
+          along course only within 2 nm of a station with direction data.
+          Average speed over ground (SOG) uses the sailed track and excludes
+          turns and harbor time. Cross-current drift is omitted. No clearance
+          checks.
         </p>
       </details>
     </section>

@@ -257,6 +257,20 @@
   font-weight: 700;
   margin: 3px 0 0;
 }
+.leg-metrics .ground-speed dd {
+  color: var(--teal);
+}
+.speed-breakdown {
+  grid-column: 1 / -1;
+  background: #edf6f3;
+  border-radius: 9px;
+  padding: 9px 12px;
+}
+.leg-metrics .speed-breakdown dd {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
 .stage-course {
   margin-top: 16px;
   font-size: 14px;

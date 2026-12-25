@@ -272,6 +272,8 @@ it('shows maneuvers with a synchronized timeline and inspects a finished one-way
   expect(metrics.getByText('Downwind')).toBeVisible()
   expect(metrics.getByText(/nm$/)).toBeVisible()
   expect(metrics.getByText(/min$|[0-9]m$/, { selector: 'dd' })).toBeVisible()
+  expect(metrics.getByText('Avg SOG')).toBeVisible()
+  expect(metrics.getByText(/Current unavailable · wind only/)).toBeVisible()
   expect(metrics.getByText(/kt$/)).toBeVisible()
   const timeline = within(screen.getByLabelText('Passage timeline'))
   expect(timeline.getByLabelText('Select map leg')).toHaveValue('1')

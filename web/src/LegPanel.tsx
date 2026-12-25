@@ -6,7 +6,7 @@ import {
   day,
   distance,
   flow,
-  hour,
+  legSpeeds,
   type Leg,
   isHomecoming,
   number,
@@ -59,9 +59,11 @@ function LegMetrics({
   nm: number
   arrival?: number | null
 }) {
-  const sailing = courses.reduce((sum, c) => sum + c.end - c.start, 0)
-  const waterMiles = courses.reduce((sum, c) => sum + c.waterMiles, 0)
-  const speed = (waterMiles * hour) / sailing
+  const { ground, water, effect, coverage } = legSpeeds(courses)
+  const change =
+    Math.abs(effect) < 0.05
+      ? '0.0'
+      : (effect > 0 ? '+' : '−') + Math.abs(effect).toFixed(1)
   return (
     <dl className="leg-metrics" aria-label="Selected leg estimates">
       <div>
@@ -76,10 +78,23 @@ function LegMetrics({
         <dt>Point of sail</dt>
         <dd>{legSail(courses)}</dd>
       </div>
-      <div>
-        <dt>Avg boat speed</dt>
-        <dd title="Average through water while sailing">
-          {speed.toFixed(1)} kt
+      <div className="ground-speed">
+        <dt>Avg SOG</dt>
+        <dd>{ground.toFixed(1)} kt</dd>
+      </div>
+      <div className="speed-breakdown">
+        <dt>Speed over ground while sailing</dt>
+        <dd>
+          {water.toFixed(1)} kt through water
+          <br />
+          {coverage === 'none' ? (
+            'Current unavailable · wind only'
+          ) : (
+            <>
+              Current {change} kt
+              {coverage === 'partial' && ' · partial coverage'}
+            </>
+          )}
         </dd>
       </div>
     </dl>

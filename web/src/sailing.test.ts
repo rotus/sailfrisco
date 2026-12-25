@@ -15,6 +15,7 @@ import {
   harbors,
   hour,
   hullSpeed,
+  legSpeeds,
   reachSpeed,
   inBay,
   midpoint,
@@ -364,3 +365,32 @@ it('distinguishes 15 nm reaches below the hull caps and preserves calm wind', ()
   })
   expect(times.map(Math.round)).toEqual([183, 147])
 })
+
+it.each([
+  [0, 1, 6],
+  [180, 3, 2],
+  [90, 3, 5],
+])(
+  'projects current toward %i° onto a northbound leg',
+  (direction, speed, expected) => {
+    const forecast = [0, hour].map((time) => ({
+      time,
+      wind: 5 / 0.52,
+      direction: 90,
+      gust: 12,
+    })) as Weather[]
+    const key = grid(midpoint(harbors[0].position, b))
+    const currents = [0, hour / 2].map((time) => ({
+      time,
+      direction,
+      speed,
+      depth: 2,
+    }))
+    const trip = sail(plan, { [key]: forecast }, { SFB1204: currents })
+    const result = legSpeeds(trip.legs)
+    expect(result.ground).toBeCloseTo(expected)
+    expect(result.water).toBeCloseTo(5)
+    expect(result.effect).toBeCloseTo(expected - 5)
+    expect(result.coverage).toBe('full')
+  },
+)

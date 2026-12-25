@@ -489,10 +489,32 @@ export type Leg = {
   heading: number
   nm: number
   waterMiles: number
+  currentCoverage: 'full' | 'partial' | 'none'
   turn: Turn | null
   wind: Wind
   current?: Current
   site: string
+}
+// Use moving time so turn penalties and harbor allowances only affect the ETA.
+export function legSpeeds(courses: Leg[]) {
+  let sailing = 0
+  let groundMiles = 0
+  let waterMiles = 0
+  for (const course of courses) {
+    sailing += (course.end - course.start) / hour
+    groundMiles += course.nm
+    waterMiles += course.waterMiles
+  }
+  return {
+    ground: groundMiles / sailing,
+    water: waterMiles / sailing,
+    effect: (groundMiles - waterMiles) / sailing,
+    coverage: courses.every((c) => c.currentCoverage === 'full')
+      ? 'full'
+      : courses.every((c) => c.currentCoverage === 'none')
+        ? 'none'
+        : 'partial',
+  }
 }
 export function firstManeuver(courses: Leg[]) {
   const index = courses.findIndex((course) => course.turn)
@@ -578,6 +600,8 @@ function boardTime(
   let end = start
   let remaining = nm
   let waterMiles = 0
+  let sampled = false
+  let missing = false
   while (remaining > 0) {
     if (end >= deadline)
       return { error: 'Passage exceeds the 24-hour planning window.' }
@@ -585,6 +609,8 @@ function boardTime(
     if (wind == null)
       return { error: 'Wind forecast unavailable for this leg or date.' }
     const current = at(currents, end, hour / 2)
+    if (current?.direction == null) missing = true
+    else sampled = true
     const projected =
       current?.direction == null
         ? 0
@@ -617,7 +643,12 @@ function boardTime(
     remaining -= available * overGround
     end = boundary
   }
-  return { end, waterMiles }
+  const currentCoverage: Leg['currentCoverage'] = !sampled
+    ? 'none'
+    : missing
+      ? 'partial'
+      : 'full'
+  return { end, waterMiles, currentCoverage }
 }
 
 export function sail(
@@ -706,6 +737,7 @@ export function sail(
         heading,
         nm,
         waterMiles,
+        currentCoverage: result.currentCoverage,
         turn,
         wind: { ...wind, wind: at(forecast, time)?.wind ?? wind.wind },
         current,

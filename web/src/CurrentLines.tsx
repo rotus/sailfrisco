@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { Marker, type Map } from 'maplibre-gl'
+import { Marker, Popup, type Map } from 'maplibre-gl'
 import { clock, sites, type Current } from './sailing'
 import { currentSamples } from './current'
 
@@ -24,7 +24,7 @@ export default function CurrentLines({
         el.className = 'tidal-vector ' + state
         el.title = site.name + ' · ' + label + ' · ' + depth + ' ft depth'
         el.setAttribute('aria-label', el.title)
-        el.setAttribute('role', 'img')
+        el.setAttribute('role', 'button')
         const line = document.createElement('i')
         if (direction != null) {
           line.className = 'flow-line'
@@ -40,6 +40,7 @@ export default function CurrentLines({
           rotationAlignment: 'map',
           rotation: direction ?? 0,
         })
+          .setPopup(new Popup({ offset: 16 }).setText(el.title))
           .setLngLat(site.position)
           .addTo(map)
         return { marker, value, direction, site }

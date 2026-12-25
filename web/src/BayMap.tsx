@@ -5,6 +5,7 @@ import {
   NavigationControl,
   LngLatBounds,
   type GeoJSONSource,
+  type MapMouseEvent,
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import CurrentLines from './CurrentLines'
@@ -235,7 +236,10 @@ export default function BayMap({
   }, [])
   useEffect(() => {
     if (!map) return
-    function click({ lngLat }: { lngLat: { lng: number; lat: number } }) {
+    function click({ lngLat, originalEvent }: MapMouseEvent) {
+      // MapLibre also uses this click to open the station popup.
+      const target = originalEvent.target
+      if (target instanceof Element && target.closest('.tidal-vector')) return
       const point: Point = [+lngLat.lng.toFixed(5), +lngLat.lat.toFixed(5)]
       const beyond = !inspecting && !inPlanningArea(point)
       setOutside(beyond)

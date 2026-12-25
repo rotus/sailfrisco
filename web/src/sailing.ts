@@ -241,6 +241,7 @@ export function sail(
   const legs: Leg[] = []
   let time = plan.depart + harbors[plan.harbor].exit * 60000
   let sailingTime = 0
+  let peakGust: number | null = 0
   let error = ''
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1],
@@ -281,6 +282,14 @@ export function sail(
         break
       }
       const end = time + (nm / (throughWater + projected)) * hour
+      for (
+        let t = Math.floor(time / hour) * hour;
+        t < end && peakGust != null;
+        t += hour
+      ) {
+        const gust = at(forecast, t)?.gust
+        peakGust = gust == null ? null : Math.max(peakGust, gust)
+      }
       sailingTime += end - time
       legs.push({
         from,
@@ -307,6 +316,7 @@ export function sail(
   return {
     legs,
     sailingTime,
+    peakGust: legs.length ? peakGust : null,
     error,
     arrival: !error && legs.length ? time : null,
     nm: legs.reduce((sum, l) => sum + l.nm, 0),

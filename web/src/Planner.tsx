@@ -256,13 +256,7 @@ export default function Planner({
                         min · {result.legs.filter((l) => l.turn).length}{' '}
                         maneuvers
                         <br />
-                        Peak gust forecast{' '}
-                        {number(
-                          result.legs.find((l) => l.wind.gust == null)
-                            ? null
-                            : Math.max(...result.legs.map((l) => l.wind.gust!)),
-                        )}{' '}
-                        kt
+                        Peak gust under sail {number(result.peakGust)} kt
                       </span>
                     ) : loading ? (
                       'Updating…'

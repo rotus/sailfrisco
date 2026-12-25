@@ -64,6 +64,16 @@ it('uses forecast validity windows and preserves calm', () => {
   expect(at([{ time: 0 }], hour)).toBeUndefined()
   expect(sail(plan, {}, {}).arrival).toBeNull()
 })
+it('includes gusts later in a leg and requires full hourly coverage', () => {
+  const key = grid(midpoint(harbors[0].position, b))
+  const forecast = [
+    { time: 0, wind: 2, direction: 90, gust: 6 },
+    { time: hour, wind: 2, direction: 90, gust: 19 },
+    { time: 2 * hour, wind: 2, direction: 90, gust: 30 },
+  ] as Weather[]
+  expect(sail(plan, { [key]: forecast }, {}).peakGust).toBe(19)
+  expect(sail(plan, { [key]: forecast.slice(0, 1) }, {}).peakGust).toBeNull()
+})
 it('uses later wind when delaying departure', () => {
   const key = grid(midpoint(harbors[0].position, b))
   const weather = {

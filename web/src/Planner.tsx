@@ -65,10 +65,6 @@ export default function Planner({
     : points.length &&
       (stopName(points[points.length - 1]) ?? 'Waypoint ' + points.length)
   function add(p: Point) {
-    if (distance(harbor.position, p) < 0.05) {
-      if (points.length) change({ round: true, directReturn: true })
-      return
-    }
     if (
       points.length < 12 &&
       distance(points.at(-1) ?? harbor.position, p) > 0.02
@@ -272,6 +268,7 @@ export default function Planner({
               legs={trip.legs}
               selected={active}
               add={add}
+              returnToStart={() => change({ round: true, directReturn: true })}
             />
           </Suspense>
           {!!points.length && (

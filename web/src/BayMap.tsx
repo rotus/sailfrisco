@@ -38,8 +38,16 @@ type Props = {
   legs: Leg[]
   selected: number
   add: (point: Point) => void
+  returnToStart: () => void
 }
-export default function BayMap({ notices, plan, legs, selected, add }: Props) {
+export default function BayMap({
+  notices,
+  plan,
+  legs,
+  selected,
+  add,
+  returnToStart,
+}: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<Map>()
   const [failed, setFailed] = useState(false)
@@ -199,7 +207,7 @@ export default function BayMap({ notices, plan, legs, selected, add }: Props) {
         el.title = 'Return directly to start'
         el.onclick = (event) => {
           event.stopPropagation()
-          if (plan.points.length && !home) add(point)
+          if (plan.points.length && !home) returnToStart()
         }
       }
       el.className = 'pin ' + style
@@ -249,7 +257,7 @@ export default function BayMap({ notices, plan, legs, selected, add }: Props) {
         })),
     })
     return () => markers.forEach((m) => m.remove())
-  }, [map, plan, legs, selected, notices, add])
+  }, [map, plan, legs, selected, notices, returnToStart])
   return (
     <div className="map">
       <div ref={container} className="canvas" />

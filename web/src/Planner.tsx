@@ -232,8 +232,7 @@ export default function Planner({
                   {loading ? 'Getting leg forecasts…' : trip.error}
                 </p>
               )}
-              {(trip.legs.some((l) => l.land) ||
-                later.legs.some((l) => l.land)) && (
+              {(trip.landCrossing || later.landCrossing) && (
                 <p className="warning">
                   Possible land crossing in a projection. Add waypoints and
                   check the NOAA chart before relying on estimates.

@@ -244,6 +244,7 @@ export function sail(
   let sailingTime = 0
   let peakGust: number | null = 0
   let error = ''
+  let landCrossing = false
   let failedLeg: number | null = null
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1],
@@ -258,9 +259,11 @@ export function sail(
       break
     }
     const { turn, paths } = courses(a, b, wind.direction)
-    const path =
-      paths.find((p) => p.slice(1).every((end, j) => !crosses(p[j], end))) ??
-      paths[0]
+    const clearPath = paths.find((p) =>
+      p.slice(1).every((end, j) => !crosses(p[j], end)),
+    )
+    if (!clearPath) landCrossing = true
+    const path = clearPath ?? paths[0]
     for (let j = 1; j < path.length; j++) {
       const from = path[j - 1],
         to = path[j]
@@ -315,13 +318,14 @@ export function sail(
     if (error) break
   }
   if (plan.round && legs.length) time += harbors[plan.harbor].exit * 60000
-  if (!error && legs.some((l) => l.land))
+  if (!error && landCrossing)
     error = 'Route crosses the approximate shoreline.'
   if (!error && legs.length && time - plan.depart > 24 * hour)
     error = 'Passage exceeds the 24-hour planning window.'
   return {
     legs,
     failedLeg,
+    landCrossing,
     sailingTime,
     peakGust: legs.length ? peakGust : null,
     error,

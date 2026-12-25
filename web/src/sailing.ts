@@ -358,7 +358,8 @@ function detour(a: Point, b: Point, wind: number) {
   const queue = new TinyQueue<Cell>([], (a, b) => a.score - b.score)
   queue.push({ point: a, x: 0, y: 0, cost: 0, score: 0 })
   const costs = new Map([[0, 0]])
-  for (let attempts = 0; queue.length && attempts < 5000; attempts++) {
+  // The shoreline bounds the grid. Exhaust reachable water before giving up.
+  while (queue.length) {
     const cell = queue.pop()!
     if (cell.cost > costs.get(cell.x * 1000 + cell.y)!) continue
     if (distance(cell.point, b) < step * 1.6 && !crosses(cell.point, b)) {

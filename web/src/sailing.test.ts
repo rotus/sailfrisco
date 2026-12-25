@@ -140,3 +140,13 @@ it('clears Angel Island, Alcatraz and the Alameda approach at multiple wind angl
   }
   expect(sailingPath(a, [-122.42, 37.775], 0)).toBeUndefined()
 })
+
+it('finds a long water passage from Alameda into San Pablo Bay', () => {
+  const from = harbors[3].position
+  const to: Point = [-122.4, 38.08]
+  const path = sailingPath(from, to, 315)!
+  expect(path.at(-1)).toEqual(to)
+  path
+    .slice(1)
+    .forEach((point, i) => expect(crosses(path[i], point)).toBe(false))
+})

@@ -414,7 +414,7 @@ export default function BayMap({
       )}
       {outside && (
         <div className="extent-notice" role="status">
-          Outside planning area · 123.15° W to 122.2° W, 37.45° N to 38.05° N
+          Outside planning area · 123.15° W to 122.2° W, 37.45° N to 38.1° N
         </div>
       )}
       {failed && (

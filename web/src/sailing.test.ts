@@ -341,3 +341,9 @@ it('routes through the Gate to offshore water and excludes Farallon land', () =>
 it('covers coastal water northwest of Point Reyes', () => {
   expect(inBay([-123.075, 38.027])).toBe(true)
 })
+
+it('keeps upwind boards inside the western planning boundary', () => {
+  const path = sailingPath([-123.149, 37.7], [-123.149, 37.74], 0)!
+  expect(path.length).toBeGreaterThan(2)
+  expect(path.every(([lng]) => lng >= -123.15)).toBe(true)
+})

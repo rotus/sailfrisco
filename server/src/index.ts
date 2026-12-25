@@ -84,7 +84,7 @@ function feed(
 feed('weather', 30, async (id) => {
   const [latitude, longitude] = z
     .tuple([
-      z.coerce.number().min(37.45).max(38.05),
+      z.coerce.number().min(37.45).max(38.1),
       z.coerce.number().min(-123.15).max(-122.2),
     ])
     .parse(id.split(','))
@@ -155,7 +155,7 @@ function inRegion(coords: unknown): boolean {
       coords[0] >= -123.15 &&
       coords[0] <= -122.2 &&
       coords[1] >= 37.45 &&
-      coords[1] <= 38.05
+      coords[1] <= 38.1
     )
   return coords.some(inRegion)
 }

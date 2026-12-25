@@ -8,7 +8,7 @@ export const planningArea = {
   west: -123.15,
   east: -122.2,
   south: 37.45,
-  north: 38.05,
+  north: 38.1,
 }
 export function inPlanningArea([lng, lat]: Point) {
   const { west, east, south, north } = planningArea
@@ -277,6 +277,7 @@ const shores = waterPolygons.map((polygon) => {
   return rows
 })
 export function inBay([x, y]: Point) {
+  if (!inPlanningArea([x, y])) return false
   return shores.some((rows) => {
     let inside = false
     for (const [a, b, c, d] of rows.get(band(y)) ?? []) {

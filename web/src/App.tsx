@@ -73,6 +73,9 @@ export default function App() {
       setPlan((p) => ({ ...p, depart: Math.ceil(feeds.now / hour) * hour }))
   }, [plan.depart, feeds.now])
   function change(update: Partial<Plan>) {
+    // Tapping an already selected option on a shared route is not an edit.
+    const fields = Object.keys(update) as (keyof Plan)[]
+    if (fields.every((key) => plan[key] === update[key])) return
     const next = { ...plan, ...update }
     setPlan(next)
     if (location.hash) history.replaceState(null, '', location.pathname)

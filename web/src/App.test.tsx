@@ -9,7 +9,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
 import { hour } from './sailing'
 
-vi.mock('./BayMap', () => ({ default: () => null }))
+vi.mock('./BayMap', () => ({
+  default: ({ returnToStart }: { returnToStart: () => void }) => (
+    <button onClick={returnToStart}>Start pin</button>
+  ),
+}))
 beforeEach(() => {
   localStorage.clear()
   vi.stubGlobal(
@@ -138,4 +142,42 @@ it('closes a multi-stop route without adding a waypoint', async () => {
   })
   expect(screen.getByText('Leg 4 · Return to harbor')).toBeVisible()
   await screen.findByText(/Unavailable or stale/)
+})
+
+it('keeps a shared direct return and the saved plan intact on repeated Start clicks', async () => {
+  const key = 'sailfrisco.plan.v1'
+  const saved = JSON.stringify({
+    harbor: 0,
+    model: '',
+    length: 30,
+    round: false,
+    points: [],
+  })
+  localStorage.setItem(key, saved)
+  location.hash = encodeURIComponent(
+    JSON.stringify({
+      harbor: 1,
+      model: '',
+      length: 30,
+      round: true,
+      directReturn: true,
+      points: [[-122.44, 37.82]],
+    }),
+  )
+  const shared = location.hash
+  try {
+    render(<App />)
+    fireEvent.click(await screen.findByText('Start pin'))
+    expect(location.hash).toBe(shared)
+    expect(localStorage.getItem(key)).toBe(saved)
+    fireEvent.change(screen.getByLabelText('Return route'), {
+      target: { value: 'retrace' },
+    })
+    expect(location.hash).toBe('')
+    expect(JSON.parse(localStorage.getItem(key)!).directReturn).toBe(false)
+    fireEvent.click(screen.getByText('Start pin'))
+    expect(JSON.parse(localStorage.getItem(key)!).directReturn).toBe(true)
+  } finally {
+    history.replaceState(null, '', location.pathname)
+  }
 })

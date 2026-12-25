@@ -56,7 +56,12 @@ export default function BayMap({
   const [map, setMap] = useState<Map>()
   const [showWind, setShowWind] = useState(false)
   const first = legs.find((l) => l.routeIndex === selected)
-  const forecastTime = plan.points.length ? first?.start : plan.depart
+  // A stalled course still has a known start if we reached its previous mark.
+  const forecastTime = !plan.points.length
+    ? plan.depart
+    : selected === 0
+      ? plan.depart + harbors[plan.harbor].exit * 60000
+      : (first?.start ?? legs.findLast((l) => l.routeIndex === selected - 1)?.end)
   const stops = route(plan)
   const anchorPoint = first
     ? midpoint(stops[selected], stops[selected + 1])

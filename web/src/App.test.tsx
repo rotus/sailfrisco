@@ -46,6 +46,7 @@ beforeEach(() => {
             gust: 16,
             temp: 59,
             humidity: 74,
+            sunrise: time - hour,
             sunset: time + 5 * hour,
             visibility: 0.62,
             code: 2,
@@ -73,6 +74,7 @@ it('shows the forecast even when tides fail', async () => {
   expect(weather.getByText('59°F')).toBeVisible()
   expect(weather.getByText('74%')).toBeVisible()
   expect(weather.getByText('Sunset')).toBeVisible()
+  expect(screen.getByLabelText(/^Sunset /)).toBeVisible()
   expect(screen.queryByText('Pressure')).toBeNull()
   expect(screen.getByText(/Unavailable or stale · tides/)).toBeVisible()
 })
@@ -236,8 +238,10 @@ it('shows maneuvers across map designs and inspects a finished one-way route unt
   await overlay.findByText(/^Tack ~/)
   expect(overlay.getByText('Leg · Upwind')).toBeVisible()
   expect(overlay.getByLabelText(/^Initial true course/)).toBeVisible()
-  expect(overlay.getByLabelText(/^Wind from W,/)).toHaveTextContent('12')
-  expect(overlay.getByLabelText(/^Current unavailable/)).toHaveTextContent('—')
+  expect(overlay.getByText('Wind from W').parentElement).toHaveTextContent('12')
+  expect(overlay.getByText('Current').parentElement).toHaveTextContent(
+    'Unavailable',
+  )
   expect(screen.getByText('Passage')).toHaveAttribute('aria-pressed', 'true')
   fireEvent.click(screen.getByText('East mark'))
   await overlay.findByText(/^Gybe ~/)
@@ -247,7 +251,11 @@ it('shows maneuvers across map designs and inspects a finished one-way route unt
   fireEvent.click(screen.getByText('Wind lines'))
   expect(screen.queryByText('Wind field')).toBeNull()
   expect(overlay.getByText('Leg · Downwind')).toBeVisible()
-  expect(overlay.getByText('Broad reach')).toBeVisible()
+  const metrics = within(overlay.getByLabelText('Selected leg estimates'))
+  expect(metrics.getByText('Broad reach')).toBeVisible()
+  expect(metrics.getByText(/nm$/)).toBeVisible()
+  expect(metrics.getByText(/min$|[0-9]m$/, { selector: 'dd' })).toBeVisible()
+  expect(metrics.getByText(/kt$/)).toBeVisible()
   fireEvent.click(screen.getByText('Helm'))
   expect(overlay.getByLabelText(/^Initial true course/)).toBeVisible()
   expect(screen.getByLabelText('Leg conditions')).toHaveTextContent('Wind from')
@@ -262,5 +270,34 @@ it('shows maneuvers across map designs and inspects a finished one-way route unt
   fireEvent.click(screen.getByText('Edit route'))
   fireEvent.click(screen.getByText('Open water'))
   expect(screen.getByText('3 waypoints')).toBeVisible()
-  await overlay.findByText('Wind from')
+  await overlay.findByText(/Wind from/)
+})
+
+it('offers a working departure after calm wind and applies it on request', async () => {
+  const depart = Math.ceil(Date.now() / hour) * hour
+  const forecast = Array.from({ length: 12 }, (_, i) => ({
+    time: depart + i * hour,
+    wind: i < 2 ? 0 : 12,
+    direction: 270,
+    gust: 14,
+  }))
+  vi.stubGlobal('fetch', async (path: string) => ({
+    ok: true,
+    json: async () => ({
+      updated: Date.now(),
+      data: path.includes('weather')
+        ? forecast
+        : path.includes('alerts')
+          ? { alerts: [] }
+          : [],
+    }),
+  }))
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Plan a sail' }))
+  fireEvent.click(screen.getByText('+ Sausalito'))
+  const overlay = within(screen.getByLabelText('Selected leg briefing'))
+  const alternative = await overlay.findByRole('button', { name: /^Depart / })
+  expect(overlay.getByText(/Calm wind/)).toBeVisible()
+  fireEvent.click(alternative)
+  expect(await overlay.findByLabelText('Selected leg estimates')).toBeVisible()
 })

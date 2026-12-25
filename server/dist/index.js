@@ -85,23 +85,29 @@ feed('weather', 30, async (id) => {
             timeformat: 'unixtime',
             timezone: 'America/Los_Angeles',
             forecast_days: 7,
-            daily: 'sunset',
+            daily: 'sunrise,sunset',
             hourly: 'wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,relative_humidity_2m,pressure_msl,visibility,weather_code',
         },
     });
     const h = data.hourly;
-    return h.time.map((time, i) => ({
-        time: time * 1000,
-        wind: h.wind_speed_10m[i],
-        gust: h.wind_gusts_10m[i],
-        direction: h.wind_direction_10m[i],
-        temp: h.temperature_2m[i],
-        humidity: h.relative_humidity_2m[i],
-        pressure: h.pressure_msl[i],
-        visibility: h.visibility[i] == null ? null : h.visibility[i] / 1609.344,
-        code: h.weather_code[i],
-        sunset: data.daily.sunset[Math.max(0, data.daily.time.findLastIndex((day) => day <= time))] * 1000,
-    }));
+    return h.time.map((time, i) => {
+        const day = data.daily.time.findLastIndex((start) => start <= time);
+        const sunrise = data.daily.sunrise?.[day];
+        const sunset = data.daily.sunset?.[day];
+        return {
+            time: time * 1000,
+            wind: h.wind_speed_10m[i],
+            gust: h.wind_gusts_10m[i],
+            direction: h.wind_direction_10m[i],
+            temp: h.temperature_2m[i],
+            humidity: h.relative_humidity_2m[i],
+            pressure: h.pressure_msl[i],
+            visibility: h.visibility[i] == null ? null : h.visibility[i] / 1609.344,
+            code: h.weather_code[i],
+            sunrise: sunrise == null ? null : sunrise * 1000,
+            sunset: sunset == null ? null : sunset * 1000,
+        };
+    });
 });
 feed('levels', 360, async (id) => {
     const site = z.enum(['9414290', '9414750', '9414816']).parse(id);

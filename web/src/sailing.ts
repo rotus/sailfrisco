@@ -14,7 +14,8 @@ export type Weather = Wind & {
   pressure: number | null
   visibility: number | null
   code: number | null
-  sunset: number
+  sunrise: number | null
+  sunset: number | null
 }
 export type Current = {
   time: number
@@ -153,6 +154,17 @@ export function at<T extends { time: number }>(
 ) {
   return series.find((p) => p.time <= time && time - p.time < step)
 }
+export function daylightEvents(forecast: Weather[]) {
+  const events = new Map<number, 'Sunrise' | 'Sunset'>()
+  for (const { sunrise, sunset } of forecast) {
+    if (sunrise) events.set(sunrise, 'Sunrise')
+    if (sunset) events.set(sunset, 'Sunset')
+  }
+  return [...events]
+    .sort(([a], [b]) => a - b)
+    .map(([time, label]) => ({ time, label }))
+}
+
 export const clock = (time: number) =>
   new Date(time).toLocaleTimeString('en-US', {
     timeZone: 'America/Los_Angeles',
@@ -439,6 +451,7 @@ export type Leg = {
   end: number
   heading: number
   nm: number
+  waterMiles: number
   turn: Turn | null
   wind: Wind
   current?: Current
@@ -480,6 +493,65 @@ export function legEndpoints(plan: Plan, i: number) {
   return name(i) + ' → ' + name(i + 1)
 }
 
+// Hold the planned point of sail for each board, sampling wind strength
+// hourly and the local along-course current at each half-hour boundary.
+function boardTime(
+  start: number,
+  nm: number,
+  heading: number,
+  windFrom: number,
+  speedLimit: number,
+  forecast: Weather[],
+  currents: Current[],
+  deadline: number,
+) {
+  const angle = Math.abs(((heading - windFrom + 540) % 360) - 180)
+  const efficiency = angle < 60 ? 0.75 : angle > 135 ? 0.83 : 1
+  let end = start
+  let remaining = nm
+  let waterMiles = 0
+  while (remaining > 0) {
+    if (end >= deadline)
+      return { error: 'Passage exceeds the 24-hour planning window.' }
+    const wind = at(forecast, end)?.wind
+    if (wind == null)
+      return { error: 'Wind forecast unavailable for this leg or date.' }
+    const current = at(currents, end, hour / 2)
+    const projected =
+      current?.direction == null
+        ? 0
+        : Math.abs(current.speed) *
+          Math.cos((heading - current.direction) * rad)
+    const throughWater = Math.min(speedLimit, wind * 0.52) * efficiency
+    const overGround = throughWater + projected
+    if (throughWater <= 0 || overGround <= 0) {
+      const reason =
+        throughWater <= 0
+          ? 'Calm wind'
+          : 'Opposing current (' +
+            Math.abs(projected).toFixed(1) +
+            ' kt) cancels boat speed (' +
+            throughWater.toFixed(1) +
+            ' kt)'
+      return { error: reason + ' at ' + clock(end) + '.', blocked: true }
+    }
+    const boundary = Math.min(
+      deadline,
+      (Math.floor(end / (hour / 2)) + 1) * (hour / 2),
+    )
+    const available = (boundary - end) / hour
+    const needed = remaining / overGround
+    waterMiles += throughWater * Math.min(needed, available)
+    if (needed <= available) {
+      end += needed * hour
+      break
+    }
+    remaining -= available * overGround
+    end = boundary
+  }
+  return { end, waterMiles }
+}
+
 export function sail(
   plan: Plan,
   weather: Record<string, Weather[]>,
@@ -492,6 +564,8 @@ export function sail(
   let peakGust: number | null = 0
   let error = ''
   let landCrossing = false
+  let blocked = false
+  const speedLimit = hullSpeed(plan) * 0.88
   let failedLeg: number | null = null
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1],
@@ -517,29 +591,31 @@ export function sail(
     for (let j = 1; j < path.length; j++) {
       const from = path[j - 1],
         to = path[j]
-      const site = nearestSite(midpoint(from, to))
-      const current =
-        distance(site.position, midpoint(from, to)) <= 2
-          ? at(currents[site.id] ?? [], time, hour / 2)
-          : undefined
+      const center = midpoint(from, to)
+      const site = nearestSite(center)
+      const localCurrents =
+        distance(site.position, center) <= 2 ? (currents[site.id] ?? []) : []
+      const current = at(localCurrents, time, hour / 2)
       const heading = bearing(from, to)
       const nm = distance(from, to)
-      const angle = Math.abs(((heading - wind.direction + 540) % 360) - 180)
-      const projected =
-        current?.direction == null
-          ? 0
-          : Math.abs(current.speed) *
-            Math.cos((heading - current.direction) * rad)
-      const throughWater =
-        Math.min(hullSpeed(plan) * 0.88, wind.wind * 0.52) *
-        (angle < 60 ? 0.75 : angle > 135 ? 0.83 : 1)
-      if (throughWater < 0.5 || throughWater + projected < 0.5) {
+      const result = boardTime(
+        time,
+        nm,
+        heading,
+        wind.direction,
+        speedLimit,
+        forecast,
+        localCurrents,
+        plan.depart + 24 * hour,
+      )
+      if (result.error != null) {
         failedLeg = i - 1
         legs.splice(firstCourse)
-        error = 'Too little progress under sail. Try another departure.'
+        blocked = result.blocked ?? false
+        error = result.error
         break
       }
-      const end = time + (nm / (throughWater + projected)) * hour
+      const { end, waterMiles } = result
       for (
         let t = Math.floor(time / hour) * hour;
         t < end && peakGust != null;
@@ -561,8 +637,9 @@ export function sail(
         end,
         heading,
         nm,
+        waterMiles,
         turn,
-        wind,
+        wind: { ...wind, wind: at(forecast, time)?.wind ?? wind.wind },
         current,
         site: site.name,
       })
@@ -576,6 +653,7 @@ export function sail(
   return {
     legs,
     failedLeg,
+    blocked,
     landCrossing,
     sailingTime,
     peakGust: legs.length ? peakGust : null,

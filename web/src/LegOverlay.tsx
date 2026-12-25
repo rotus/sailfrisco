@@ -1,3 +1,4 @@
+import { PiWindBold, PiWavesBold } from 'react-icons/pi'
 import { useEffect, useRef } from 'react'
 import {
   clock,
@@ -5,6 +6,8 @@ import {
   day,
   distance,
   flow,
+  hour,
+  type Leg,
   isHomecoming,
   number,
   route,
@@ -23,37 +26,61 @@ type Props = {
   active: number
   select: (index: number) => void
   loading: boolean
+  alternative?: number
+  departAt: (time: number) => void
 }
 
 const degrees = (heading: number) =>
   String(Math.round(heading) % 360).padStart(3, '0') + '°'
 
-function Dial({
-  label,
-  angle,
-  value,
-  unit,
-}: {
-  label: string
-  angle: number | null
-  value: string | number
-  unit: string
-}) {
+function CourseDial({ heading }: { heading: number }) {
   return (
     <div
       className="dial"
       role="img"
-      aria-label={label + ', ' + value + ' ' + unit}
+      aria-label={'Initial true course, ' + degrees(heading)}
     >
-      {angle != null && (
-        <i
-          aria-hidden="true"
-          style={{ transform: 'rotate(' + angle + 'deg)' }}
-        />
-      )}
-      <b>{value}</b>
-      <small>{unit}</small>
+      <i
+        aria-hidden="true"
+        style={{ transform: 'rotate(' + heading + 'deg)' }}
+      />
+      <b>{degrees(heading)}</b>
+      <small>True</small>
     </div>
+  )
+}
+
+function LegMetrics({ courses, nm }: { courses: Leg[]; nm: number }) {
+  const elapsed = courses[courses.length - 1].end - courses[0].start
+  const minutes = Math.max(1, Math.round(elapsed / 60000))
+  const duration =
+    minutes < 60
+      ? minutes + ' min'
+      : Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm'
+  const sailing = courses.reduce((sum, c) => sum + c.end - c.start, 0)
+  const waterMiles = courses.reduce((sum, c) => sum + c.waterMiles, 0)
+  const speed = (waterMiles * hour) / sailing
+  return (
+    <dl className="leg-metrics" aria-label="Selected leg estimates">
+      <div>
+        <dt>Distance</dt>
+        <dd>{nm.toFixed(1)} nm</dd>
+      </div>
+      <div>
+        <dt>Leg time</dt>
+        <dd>{duration}</dd>
+      </div>
+      <div>
+        <dt>Point of sail</dt>
+        <dd>{pointOfSail(courses[0].heading, courses[0].wind.direction)}</dd>
+      </div>
+      <div>
+        <dt>Avg boat speed</dt>
+        <dd title="Average through water while sailing">
+          {speed.toFixed(1)} kt
+        </dd>
+      </div>
+    </dl>
   )
 }
 
@@ -64,6 +91,8 @@ export default function LegOverlay({
   active,
   select,
   loading,
+  alternative,
+  departAt,
 }: Props) {
   const stops = route(plan)
   const count = stops.length - 1
@@ -93,69 +122,59 @@ export default function LegOverlay({
   const weather = first && (
     <div className="stage-weather">
       <div className="wind-reading">
-        {passage ? (
-          <>
-            <span>Wind from {compass(first.wind.direction)}</span>
-            <Dial
-              label={'Wind from ' + compass(first.wind.direction)}
-              angle={first.wind.direction}
-              value={number(first.wind.wind)}
-              unit="kt"
-            />
-          </>
-        ) : (
-          <>
-            <span>Wind from</span>
-            <strong>
-              {compass(first.wind.direction)} {number(first.wind.wind)} kt
-            </strong>
-          </>
-        )}
-        <div>Gusts {number(first.wind.gust)} kt</div>
+        {passage && <PiWindBold aria-hidden="true" />}
+        <div>
+          <span>Wind from {compass(first.wind.direction)}</span>
+          <strong>{number(first.wind.wind)} kt</strong>
+          Gusts {number(first.wind.gust)} kt
+        </div>
       </div>
       <div className="current-reading">
-        {passage ? (
-          <>
-            <span>
-              {current?.direction != null && !slack
-                ? 'Current to ' + compass(current.direction)
-                : 'Current'}
-            </span>
-            <Dial
-              label={
-                current ? 'Current ' + flow(current) : 'Current unavailable'
-              }
-              angle={slack ? null : (current?.direction ?? null)}
-              value={current ? Math.abs(current.speed).toFixed(1) : '—'}
-              unit="kt"
-            />
-            <div>
-              {!current
-                ? 'Unavailable'
-                : slack
-                  ? 'Near slack'
-                  : current.speed > 0
-                    ? 'Flood'
-                    : 'Ebb'}
+        {passage && <PiWavesBold aria-hidden="true" />}
+        <div>
+          <span>
+            {current?.direction != null && !slack
+              ? 'Current to ' + compass(current.direction)
+              : 'Current'}
+          </span>
+          <strong>
+            {current ? flow(current) + (slack ? '' : ' kt') : 'Unavailable'}
+          </strong>
+          {current && (
+            <div className="current-site">
+              {first.site} · {current.depth} ft
             </div>
-          </>
-        ) : (
-          <>
-            <span>Current</span>
-            <strong>
-              {first.current
-                ? flow(first.current) +
-                  (Math.abs(first.current.speed) >= 0.05 ? ' kt' : '')
-                : 'Unavailable'}
-            </strong>
-          </>
-        )}
-        {current && (
-          <div className="current-site">
-            {first.site} · {current.depth} ft
-          </div>
-        )}
+          )}
+        </div>
       </div>
+    </div>
+  )
+  const course = first && (
+    <div className="course-reading">
+      <CourseDial heading={first.heading} />
+    </div>
+  )
+  const briefing = first && (
+    <div className="stage-course" aria-live="polite">
+      <span>
+        {day(first.start)} · {clock(first.start)}
+        {arrival && ' – ' + clock(arrival)}
+      </span>
+      <strong className={maneuver?.course.turn ?? undefined}>
+        {view === 'Timeline' && degrees(first.heading) + ' true · '}
+        {maneuver
+          ? maneuver.course.turn + ' ~ ' + clock(maneuver.course.end)
+          : 'Direct'}
+      </strong>
+      {maneuver?.following && (
+        <b>Then {degrees(maneuver.following.heading)} true</b>
+      )}
+      {turnCount > 1 && <div>{turnCount} maneuvers on this leg</div>}
+      {next && last && (
+        <div>
+          At mark ~ {clock(last.end)} · {degrees(next.heading)} true
+        </div>
+      )}
     </div>
   )
   return (
@@ -194,7 +213,8 @@ export default function LegOverlay({
           <div>
             <span>
               Leg {active + 1} / {count}{' '}
-              {home && active === count - 1 && ' · Finish'} · {nm.toFixed(1)} nm
+              {home && active === count - 1 && ' · Finish'}
+              {(!passage || !first) && ' · ' + nm.toFixed(1) + ' nm'}
               {!first && ' direct'}
             </span>
             <strong>{legEndpoints(plan, active)}</strong>
@@ -217,55 +237,44 @@ export default function LegOverlay({
           disabled={count === 1}
           onChange={(e) => select(+e.target.value)}
         />
-        {first ? (
+        {!first ? (
+          <div className="stage-course no-estimate">
+            {loading ? (
+              'Checking forecast…'
+            ) : (
+              <>
+                {trip.failedLeg != null && active > trip.failedLeg && (
+                  <strong>Timing depends on leg {trip.failedLeg + 1}.</strong>
+                )}
+                {trip.error || 'No projection'}
+                {alternative != null && (
+                  <button onClick={() => departAt(alternative)}>
+                    Depart {day(alternative)} · {clock(alternative)}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        ) : passage ? (
           <>
-            <div className="navigation">
-              {view !== 'Timeline' && (
-                <div className="course-reading">
-                  {passage && <span>Course</span>}
-                  <Dial
-                    label="Initial true course"
-                    angle={first.heading}
-                    value={degrees(first.heading)}
-                    unit="True"
-                  />
-                  {passage && (
-                    <div>
-                      {pointOfSail(first.heading, first.wind.direction)}
-                    </div>
-                  )}
-                </div>
-              )}
-              <div className="stage-course" aria-live="polite">
-                <span>
-                  {day(first.start)} · {clock(first.start)}
-                  {arrival && ' – ' + clock(arrival)}
-                </span>
-                <strong className={maneuver?.course.turn ?? undefined}>
-                  {view === 'Timeline' && degrees(first.heading) + ' true · '}
-                  {maneuver
-                    ? maneuver.course.turn + ' ~ ' + clock(maneuver.course.end)
-                    : 'Direct'}
-                </strong>
-                {maneuver?.following && (
-                  <b>Then {degrees(maneuver?.following.heading)} true</b>
-                )}
-                {turnCount > 1 && <div>{turnCount} maneuvers on this leg</div>}
-                {next && last && (
-                  <div>
-                    At mark ~ {clock(last.end)} · {degrees(next.heading)} true
-                  </div>
-                )}
-              </div>
-            </div>
-            {view !== 'Helm' && weather}
+            <section
+              className="instruments"
+              aria-label="Course and conditions at leg start"
+            >
+              {course}
+              {weather}
+            </section>
+            <LegMetrics courses={courses} nm={nm} />
+            {briefing}
           </>
         ) : (
-          <div className="stage-course">
-            {loading
-              ? 'Checking forecast…'
-              : 'Leg time unavailable · ' + (trip.error || 'No projection')}
-          </div>
+          <>
+            <div className="navigation">
+              {view === 'Helm' && course}
+              {briefing}
+            </div>
+            {view === 'Timeline' && weather}
+          </>
         )}
       </section>
       {view === 'Helm' && first && (

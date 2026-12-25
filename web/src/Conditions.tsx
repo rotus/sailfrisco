@@ -18,6 +18,7 @@ import {
   number,
   flow,
   day,
+  daylightEvents,
   clock,
   compass,
   harbors,
@@ -55,6 +56,9 @@ const skyIcons = {
 export function HarborWeather({ feeds }: { feeds: Feeds }) {
   const w = feeds.conditions
   const description = sky(w?.code)
+  const nextSun = daylightEvents(feeds.forecast).find(
+    (event) => event.time > feeds.now,
+  )
   const readings = [
     { label: 'Sky', Icon: skyIcons[description], value: description },
     {
@@ -73,9 +77,9 @@ export function HarborWeather({ feeds }: { feeds: Feeds }) {
       value: w?.humidity == null ? '—' : number(w.humidity) + '%',
     },
     {
-      label: 'Sunset',
+      label: nextSun?.label ?? 'Daylight',
       Icon: PiSunHorizonDuotone,
-      value: w?.sunset ? clock(w.sunset) : '—',
+      value: nextSun ? clock(nextSun.time) : '—',
     },
   ]
   return (
@@ -228,6 +232,8 @@ export function Timeline({
   )
   const { forecast, tides, now } = feeds
   const currents = feeds.currents[site]
+  const daylight = daylightEvents(forecast)
+  const departureDay = day(plan.depart)
   const first =
     Math.max(Math.floor(now / hour), Math.floor(plan.depart / hour) - 2) * hour
   const times = Array.from({ length: 10 }, (_, i) => first + i * hour)
@@ -243,7 +249,17 @@ export function Timeline({
   return (
     <section className="timeline wrap">
       <div className="row">
-        <h2>{day(plan.depart)}</h2>
+        <h2>{departureDay}</h2>
+        <div className="daylight">
+          {daylight
+            .filter((event) => day(event.time) === departureDay)
+            .map((event) => (
+              <span key={event.time}>
+                <PiSunHorizonDuotone aria-hidden="true" />
+                {event.label} {clock(event.time)}
+              </span>
+            ))}
+        </div>
         <select
           aria-label="Forecast window"
           value={plan.depart}
@@ -275,6 +291,9 @@ export function Timeline({
             </strong>
           </div>
           {times.map((time) => {
+            const sun = daylight.find(
+              (event) => event.time >= time && event.time < time + hour,
+            )
             const w = at(forecast, time)
             const c = at(currents, time, hour / 2)
             return (
@@ -286,7 +305,18 @@ export function Timeline({
                 aria-pressed={time === plan.depart}
                 onClick={() => change({ depart: time })}
               >
-                <b>{clock(time).replace(':00', '')}</b>
+                <b>
+                  {clock(time).replace(':00', '')}
+                  {sun && (
+                    <small
+                      className="sun-event"
+                      aria-label={sun.label + ' ' + clock(sun.time)}
+                    >
+                      <PiSunHorizonDuotone aria-hidden="true" />
+                      {sun.label === 'Sunrise' ? '↑' : '↓'} {clock(sun.time)}
+                    </small>
+                  )}
+                </b>
                 <span>
                   {number(w?.wind)} / {number(w?.gust)}
                   <small>{compass(w?.direction ?? null)}</small>

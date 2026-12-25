@@ -106,6 +106,19 @@ export default function Planner({
     { length: 96 },
     (_, i) => Math.ceil(feeds.now / hour) * hour + i * hour,
   )
+  const alternative = useMemo(() => {
+    if (!trip.blocked || loading) return
+    const limit = Math.ceil(feeds.now / hour) * hour + 96 * hour
+    for (let offset = 1; offset <= 6; offset++) {
+      const candidate = depart + offset * hour
+      if (candidate >= limit) break
+      const projection =
+        offset === 1
+          ? later
+          : sail({ ...plan, depart: candidate }, weather, currents)
+      if (projection.arrival) return candidate
+    }
+  }, [trip.blocked, loading, feeds.now, depart, later, plan, weather, currents])
   return (
     <>
       <section className="planner">
@@ -291,11 +304,13 @@ export default function Planner({
               {plan.model ? 'published waterline' : '85% of length'}. Allow{' '}
               {harbor.exit} min per harbor exit or return, 1 min per turn and no
               stopovers. Arrival windows show 15% faster or slower sailing with
-              fixed conditions. Estimated speeds use waypoint-leg midpoint wind,
-              45° tacks and 150° broad reaches. The planner tries shorter boards
-              and detours around mapped land. It checks approximate shorelines
-              only. Currents are projected along course only within 2 nm of a
-              station with direction data. No clearance checks.
+              the same course. The planner holds the starting wind direction for
+              each waypoint leg, updates midpoint wind speed hourly and local
+              current every 30 minutes, and uses 45° tacks and 150° broad
+              reaches. The planner tries shorter boards and detours around
+              mapped land. It checks approximate shorelines only. Currents are
+              projected along course only within 2 nm of a station with
+              direction data. No clearance checks.
             </p>
           </details>
         </aside>
@@ -350,6 +365,8 @@ export default function Planner({
                 trip={trip}
                 active={active}
                 loading={loading}
+                alternative={alternative}
+                departAt={(time) => change({ depart: time })}
                 select={(i) => selectLeg(i, true)}
               />
             )}

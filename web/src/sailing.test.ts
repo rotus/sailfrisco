@@ -8,6 +8,7 @@ import {
   legSail,
   pointOfSail,
   distance,
+  daylightEvents,
   grid,
   harbors,
   hour,
@@ -105,7 +106,12 @@ it('cycles retraced legs even without projected tracks', () => {
 it('keeps long boards near the route and counts every turn', () => {
   const from = harbors[0].position
   const to: Point = [from[0], 37.85]
-  const forecast = [{ time: 0, wind: 14, direction: 0, gust: 19 }] as Weather[]
+  const forecast = [0, hour].map((time) => ({
+    time,
+    wind: 14,
+    direction: 0,
+    gust: 19,
+  })) as Weather[]
   const trip = sail(
     { ...plan, points: [to] },
     { [grid(midpoint(from, to))]: forecast },
@@ -207,4 +213,64 @@ it('classifies each bearing relative to wind from the north across 360°', () =>
   ])
   expect(pointOfSail(5, 355)).toBe('Upwind')
   expect(pointOfSail(90, null)).toBeUndefined()
+})
+
+it('shows the next solar event through midnight and after sunset', () => {
+  const midnight = Date.parse('2026-12-25T00:00:00-08:00')
+  const sunrise = midnight + 7 * hour
+  const sunset = midnight + 17 * hour
+  const nextRise = sunrise + 24 * hour
+  const events = daylightEvents([
+    { sunrise, sunset },
+    { sunrise, sunset },
+    { sunrise: nextRise, sunset: null },
+  ] as Weather[])
+  const next = (now: number) => events.find((event) => event.time > now)
+  expect(events).toHaveLength(3)
+  expect(next(midnight)).toEqual({ label: 'Sunrise', time: sunrise })
+  expect(next(midnight + 12 * hour)).toEqual({ label: 'Sunset', time: sunset })
+  expect(next(sunset)).toEqual({ label: 'Sunrise', time: nextRise })
+})
+
+it('continues below half a knot and uses strengthening wind after the hour', () => {
+  const key = grid(midpoint(harbors[0].position, b))
+  const forecast = [
+    { time: 0, wind: 0.8, direction: 90, gust: 2 },
+    { time: hour, wind: 10, direction: 90, gust: 15 },
+  ] as Weather[]
+  const trip = sail(plan, { [key]: forecast }, {})
+  expect(trip.arrival).toBeCloseTo(
+    hour + ((trip.nm - 0.75 * 0.8 * 0.52) / 5.2) * hour,
+  )
+  expect(trip.legs[0].waterMiles).toBeCloseTo(trip.nm)
+})
+
+it('updates opposing current every half hour and distinguishes a blocked course from a slow one', () => {
+  const key = grid(midpoint(harbors[0].position, b))
+  const forecast = [{ time: 0, wind: 4, direction: 90, gust: 8 }] as Weather[]
+  const current = { time: 0, speed: 2, direction: 180, depth: 10 }
+  const trip = sail(
+    plan,
+    { [key]: forecast },
+    {
+      SFB1204: [
+        current,
+        { ...current, time: hour / 2, speed: 1, direction: 0 },
+      ],
+    },
+  )
+  expect(trip.arrival).toBeCloseTo(
+    hour / 2 + ((trip.nm - 0.25 * 0.08) / 3.08) * hour,
+  )
+  expect(trip.legs[0].waterMiles).toBeCloseTo(
+    (2.08 * (trip.arrival! - trip.legs[0].start)) / hour,
+  )
+  const blocked = sail(
+    plan,
+    { [key]: forecast },
+    { SFB1204: [{ ...current, speed: 3 }] },
+  )
+  expect(blocked.error).toContain('Opposing current')
+  expect(blocked.arrival).toBeNull()
+  expect(blocked.blocked).toBe(true)
 })

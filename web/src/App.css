@@ -83,6 +83,7 @@ nav button:hover:enabled {
 .harbor-weather [data-reading='Humidity'] svg {
   color: #92ceff;
 }
+.harbor-weather [data-reading='Sunrise'] svg,
 .harbor-weather [data-reading='Sunset'] svg {
   color: #ffbd77;
 }
@@ -319,6 +320,34 @@ aside label,
   padding: 0;
   color: inherit;
   font-size: 15px;
+}
+.daylight,
+.daylight span,
+.hours .sun-event {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.daylight {
+  gap: 14px;
+  flex-wrap: wrap;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.daylight svg {
+  color: #b65c18;
+  font-size: 22px;
+}
+.hours .sun-event {
+  color: #96460c;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.sun-event svg {
+  font-size: 16px;
+}
+.hours button[aria-pressed='true'] .sun-event {
+  color: white;
 }
 .hours button {
   border-left: 1px solid var(--line);

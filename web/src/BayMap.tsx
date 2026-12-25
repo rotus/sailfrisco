@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Map,
   Marker,
@@ -194,49 +194,63 @@ export default function BayMap({
       duration: 0,
     })
   }, [map, plan.harbor, plan.points]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Keep focused harbor buttons mounted across route and forecast updates.
+  const pins = useMemo(
+    () =>
+      destinations.map((harbor) => {
+        const el = document.createElement('button')
+        const label = document.createElement('span')
+        el.append(label)
+        return { harbor, el, label }
+      }),
+    [],
+  )
   useEffect(() => {
     if (!map) return
-    map
-      .getSource<GeoJSONSource>('notices')
-      ?.setData({ type: 'FeatureCollection', features: notices })
-    const markers: Marker[] = []
+    const markers = pins.map(({ harbor, el }) =>
+      new Marker({ element: el }).setLngLat(harbor.position).addTo(map),
+    )
+    return () => markers.forEach((marker) => marker.remove())
+  }, [map, pins])
+  useEffect(() => {
     const start = harbors[plan.harbor]
     const home = isHomecoming(plan)
-    for (const harbor of destinations) {
+    for (const { harbor, el, label } of pins) {
       const isStart = harbor === start
       const visits = plan.points.flatMap((p, i) =>
         distance(p, harbor.position) < 0.01 ? [i + 1] : [],
       )
-      const el = document.createElement('button')
-      el.className = 'harbor-pin'
-      const label = document.createElement('span')
+      el.classList.add('harbor-pin')
+      el.classList.toggle('start', isStart)
+      el.classList.toggle('visited', !isStart && visits.length > 0)
+      label.classList.toggle('finish', isStart && home)
       if (harbor.name === 'Tiburon') el.classList.add('west')
       if (harbor.name === 'Ayala Cove') el.classList.add('east')
       if (harbor.name === 'Berkeley' || harbor.name === 'Tiburon')
         el.classList.add('above')
       if (isStart) {
-        el.classList.add('start')
-        if (home) label.classList.add('finish')
         label.textContent =
           (home ? 'Start / Finish' : 'Start') + ' · ' + harbor.name
         el.title = 'Return directly to ' + harbor.name
       } else {
-        if (visits.length) el.classList.add('visited')
         label.textContent =
           (visits.length ? visits.join(', ') + ' · ' : '') + harbor.name
         el.title = 'Add ' + harbor.name
       }
-      el.append(label)
       el.onclick = (event) => {
         event.stopPropagation()
         if (isStart) {
           if (plan.points.length) returnToStart()
         } else add(harbor.position)
       }
-      markers.push(
-        new Marker({ element: el }).setLngLat(harbor.position).addTo(map),
-      )
     }
+  }, [pins, plan, returnToStart, add])
+  useEffect(() => {
+    if (!map) return
+    map
+      .getSource<GeoJSONSource>('notices')
+      ?.setData({ type: 'FeatureCollection', features: notices })
+    const markers: Marker[] = []
     function pin(point: Point, label: string, style: string) {
       const el = document.createElement('span')
       el.className = 'pin ' + style
@@ -276,7 +290,7 @@ export default function BayMap({
         })),
     })
     return () => markers.forEach((m) => m.remove())
-  }, [map, plan, legs, selected, notices, returnToStart, add])
+  }, [map, plan, legs, selected, notices])
   return (
     <div className="map">
       <div ref={container} className="canvas" />

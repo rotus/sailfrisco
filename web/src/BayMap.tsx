@@ -61,7 +61,8 @@ export default function BayMap({
     ? plan.depart
     : selected === 0
       ? plan.depart + harbors[plan.harbor].exit * 60000
-      : (first?.start ?? legs.findLast((l) => l.routeIndex === selected - 1)?.end)
+      : (first?.start ??
+        legs.filter((l) => l.routeIndex === selected - 1).at(-1)?.end)
   const stops = route(plan)
   const anchorPoint = first
     ? midpoint(stops[selected], stops[selected + 1])

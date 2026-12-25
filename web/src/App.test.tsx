@@ -186,6 +186,10 @@ it('keeps a shared direct return and the saved plan intact on repeated Start cli
     fireEvent.click(screen.getByText('Finish route'))
     expect(location.hash).toBe(shared)
     expect(localStorage.getItem(key)).toBe(saved)
+    fireEvent.click(screen.getByText('Edit route'))
+    fireEvent.click(screen.getByText('Start pin'))
+    expect(location.hash).toBe(shared)
+    expect(localStorage.getItem(key)).toBe(saved)
     fireEvent.change(screen.getByLabelText('Return route'), {
       target: { value: 'retrace' },
     })

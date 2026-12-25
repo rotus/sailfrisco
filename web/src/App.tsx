@@ -75,10 +75,11 @@ export default function App() {
   function change(update: Partial<Plan>) {
     // Tapping an already selected option on a shared route is not an edit.
     const fields = Object.keys(update) as (keyof Plan)[]
-    if (fields.every((key) => plan[key] === update[key])) return
+    const changed = fields.filter((key) => plan[key] !== update[key])
+    if (!changed.length) return
     const next = { ...plan, ...update }
     setPlan(next)
-    if (location.hash && fields.every((key) => key === 'finished')) return
+    if (location.hash && changed.every((key) => key === 'finished')) return
     if (location.hash) history.replaceState(null, '', location.pathname)
     try {
       localStorage.setItem(storage, JSON.stringify(next))

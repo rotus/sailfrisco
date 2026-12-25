@@ -14,7 +14,8 @@ import {
   legEndpoints,
   firstManeuver,
   legSail,
-  pointOfSail,
+  courseSummary,
+  duration,
   type Plan,
   type sail,
 } from './sailing'
@@ -50,13 +51,15 @@ function CourseDial({ heading }: { heading: number }) {
   )
 }
 
-function LegMetrics({ courses, nm }: { courses: Leg[]; nm: number }) {
-  const elapsed = courses[courses.length - 1].end - courses[0].start
-  const minutes = Math.max(1, Math.round(elapsed / 60000))
-  const duration =
-    minutes < 60
-      ? minutes + ' min'
-      : Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm'
+function LegMetrics({
+  courses,
+  nm,
+  arrival,
+}: {
+  courses: Leg[]
+  nm: number
+  arrival?: number | null
+}) {
   const sailing = courses.reduce((sum, c) => sum + c.end - c.start, 0)
   const waterMiles = courses.reduce((sum, c) => sum + c.waterMiles, 0)
   const speed = (waterMiles * hour) / sailing
@@ -68,11 +71,11 @@ function LegMetrics({ courses, nm }: { courses: Leg[]; nm: number }) {
       </div>
       <div>
         <dt>Leg time</dt>
-        <dd>{duration}</dd>
+        <dd>{arrival ? duration(arrival - courses[0].start) : '—'}</dd>
       </div>
       <div>
         <dt>Point of sail</dt>
-        <dd>{pointOfSail(courses[0].heading, courses[0].wind.direction)}</dd>
+        <dd>{legSail(courses)}</dd>
       </div>
       <div>
         <dt>Avg boat speed</dt>
@@ -99,7 +102,7 @@ export default function LegOverlay({
   const courses = trip.legs.filter((l) => l.routeIndex === active)
   const first = courses[0]
   const maneuver = firstManeuver(courses)
-  const turnCount = courses.filter((course) => course.turn).length
+  const summary = courseSummary(courses)
   const last = courses.at(-1)
   const next = trip.legs.find((l) => l.routeIndex === active + 1)
   const home = isHomecoming(plan)
@@ -169,7 +172,7 @@ export default function LegOverlay({
       {maneuver?.following && (
         <b>Then {degrees(maneuver.following.heading)} true</b>
       )}
-      {turnCount > 1 && <div>{turnCount} maneuvers on this leg</div>}
+      {summary && <div className="course-summary">{summary}</div>}
       {next && last && (
         <div>
           At mark ~ {clock(last.end)} · {degrees(next.heading)} true
@@ -218,7 +221,7 @@ export default function LegOverlay({
               {!first && ' direct'}
             </span>
             <strong>{legEndpoints(plan, active)}</strong>
-            {first && <b>Leg · {legSail(courses)}</b>}
+            {first && !passage && <b>Leg · {legSail(courses)}</b>}
           </div>
           <button
             aria-label="Next leg"
@@ -264,7 +267,7 @@ export default function LegOverlay({
               {course}
               {weather}
             </section>
-            <LegMetrics courses={courses} nm={nm} />
+            <LegMetrics courses={courses} nm={nm} arrival={arrival} />
             {briefing}
           </>
         ) : (

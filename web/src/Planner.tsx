@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, lazy, Suspense } from 'react'
+import { useEffect, useState, useRef, useMemo, lazy, Suspense } from 'react'
 import {
   boats,
   day,
@@ -8,6 +8,8 @@ import {
   compass,
   compareSpeeds,
   distance,
+  duration,
+  courseSummary,
   harbors,
   isHomecoming,
   firstManeuver,
@@ -60,6 +62,17 @@ export default function Planner({
   const count = stops.length - 1
   const active = Math.min(selected, count - 1)
   const cards = useRef<HTMLDivElement>(null)
+  const legList = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const list = legList.current
+    const row = list?.children[active] as HTMLElement | undefined
+    if (!list || !row) return
+    const top = row.offsetTop
+    const bottom = top + row.offsetHeight
+    if (top < list.scrollTop) list.scrollTop = top
+    else if (bottom > list.scrollTop + list.clientHeight)
+      list.scrollTop = bottom - list.clientHeight
+  }, [active, count, trip.legs])
   function selectLeg(index: number, fromMap = false) {
     setSelected(index)
     if (fromMap) {
@@ -122,16 +135,10 @@ export default function Planner({
   }, [trip.blocked, loading, feeds.now, depart, later, plan, weather, currents])
   return (
     <>
-      <section className="planner">
-        <aside>
-          <div className="row">
-            <strong className="eyebrow">Your passage</strong>
-            <button onClick={copy}>Share route</button>
-          </div>
-          {share?.plan === plan && <output>{share.text}</output>}
-          <h1>Plan a sail</h1>
+      <section className="planner" aria-label="Plan a sail">
+        <div className="wrap plan-inputs">
           <label>
-            Start <Harbor plan={plan} change={change} />
+            Start harbor <Harbor plan={plan} change={change} />
           </label>
           <label>
             Boat{' '}
@@ -153,20 +160,22 @@ export default function Planner({
             </select>
           </label>
           {!plan.model && (
-            <label>
+            <label className="length-field">
               Length{' '}
-              <input
-                type="range"
-                min="18"
-                max="55"
-                value={plan.length}
-                onChange={(e) => change({ length: +e.target.value })}
-              />
-              {plan.length} ft
+              <span>
+                <input
+                  type="range"
+                  min="18"
+                  max="55"
+                  value={plan.length}
+                  onChange={(e) => change({ length: +e.target.value })}
+                />
+                {plan.length} ft
+              </span>
             </label>
           )}
-          <label>
-            Depart{' '}
+          <label className="departure-field">
+            Departure{' '}
             <select
               value={depart}
               onChange={(e) => change({ depart: +e.target.value })}
@@ -178,7 +187,7 @@ export default function Planner({
               ))}
             </select>
           </label>
-          <label>
+          <label className="return-check">
             Return to start
             <input
               type="checkbox"
@@ -205,116 +214,7 @@ export default function Planner({
               </select>
             </label>
           )}
-          <p>
-            {inspecting
-              ? 'Select a leg on the map. Tap again to switch overlapping legs.'
-              : points.length === 12
-                ? '12 waypoint limit reached'
-                : 'Tap the map or choose a harbor. Tap Start to close the route.'}
-          </p>
-          {!inspecting && (
-            <>
-              <div className="chips">
-                {harbors
-                  .filter((h) => h !== harbor)
-                  .map((h) => (
-                    <button
-                      key={h.name}
-                      disabled={
-                        points.length === 12 ||
-                        distance(
-                          points.at(-1) ?? harbor.position,
-                          h.position,
-                        ) <= 0.02
-                      }
-                      onClick={() => add(h.position)}
-                    >
-                      + {h.name}
-                    </button>
-                  ))}
-              </div>
-              <details className="stops" open>
-                <summary>Food, drinks & fuel</summary>
-                {harborStops.map((stop) => (
-                  <div className="row" key={stop.name}>
-                    <button
-                      disabled={
-                        points.length === 12 ||
-                        distance(
-                          points.at(-1) ?? harbor.position,
-                          stop.position,
-                        ) <= 0.02
-                      }
-                      onClick={() => add(stop.position)}
-                    >
-                      + {stop.name}
-                    </button>
-                    <a href={stop.url} target="_blank" rel="noreferrer">
-                      {stop.amenities} ↗
-                    </a>
-                  </div>
-                ))}
-                <small>
-                  Approximate approaches. Check guest access and hours. Stop
-                  time is excluded.
-                </small>
-              </details>
-            </>
-          )}
-          {!!points.length && (
-            <>
-              <div className="row">
-                <h3>
-                  {points.length} waypoint{points.length !== 1 ? 's' : ''}
-                </h3>
-                <button
-                  onClick={() => {
-                    setSelected(0)
-                    change({ points: [], finished: false, round: false })
-                  }}
-                >
-                  Clear
-                </button>
-              </div>
-              {points.map((p, i) => (
-                <div key={i} className="row point">
-                  {i + 1}.{' '}
-                  {stopName(p) ??
-                    p[1].toFixed(3) +
-                      '° N, ' +
-                      Math.abs(p[0]).toFixed(3) +
-                      '° W'}
-                  {!inspecting && (
-                    <button
-                      aria-label={'Remove waypoint ' + (i + 1)}
-                      onClick={() =>
-                        change({ points: points.filter((_, j) => j !== i) })
-                      }
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-              ))}
-            </>
-          )}
-          <details>
-            <summary>Sailing assumptions</summary>
-            <p>
-              Hull speed {hullSpeed(plan).toFixed(1)} kt from{' '}
-              {plan.model ? 'published waterline' : '85% of length'}. Allow{' '}
-              {harbor.exit} min per harbor exit or return, 1 min per turn and no
-              stopovers. Arrival windows include departures simulated at 15%
-              faster and slower speeds through water. The planner holds the
-              starting wind direction for each waypoint leg, updates midpoint
-              wind speed hourly and local current every 30 minutes, and uses 45°
-              tacks and 150° broad reaches. The planner tries shorter boards and
-              detours around mapped land. It checks approximate shorelines only.
-              Currents are projected along course only within 2 nm of a station
-              with direction data. No clearance checks.
-            </p>
-          </details>
-        </aside>
+        </div>
         <div className="chart">
           <div className="chart-toolbar">
             <div role="group" aria-label="Map design">
@@ -328,15 +228,24 @@ export default function Planner({
                 </button>
               ))}
             </div>
-            {count > 0 && (
-              <button
-                className="mode"
-                onClick={() => change({ finished: !inspecting })}
-              >
-                {inspecting ? 'Edit route' : 'Finish route'}
-              </button>
-            )}
+            <div className="legend">
+              <span>– – Direct</span>
+              <span>━━ Projected</span>
+              <span>━━ Selected leg</span>
+            </div>
+            <div className="chart-actions">
+              <button onClick={copy}>Share route</button>
+              {count > 0 && (
+                <button
+                  className="mode"
+                  onClick={() => change({ finished: !inspecting })}
+                >
+                  {inspecting ? 'Edit route' : 'Finish route'}
+                </button>
+              )}
+            </div>
           </div>
+          {share?.plan === plan && <output>{share.text}</output>}
           <div className={'map-stage ' + view + (count ? ' plotted' : '')}>
             <Suspense fallback={<div className="map">Loading map…</div>}>
               <BayMap
@@ -372,86 +281,179 @@ export default function Planner({
               />
             )}
           </div>
-          {!!points.length && (
-            <div className="route-ends">
-              <span>Start · {harbor.name}</span>
-              {home ? (
-                <span className="finish">Finish · {harbor.name}</span>
-              ) : (
-                <span>
-                  Waypoint {points.length} ·{' '}
-                  {stopName(points[points.length - 1]) ?? 'Last plotted'}
-                </span>
-              )}
-            </div>
+          {trip.error && (
+            <p role="status">
+              {loading ? 'Getting leg forecasts…' : trip.error}
+            </p>
           )}
-          <div className="legend">
-            <span>– – Direct</span>
-            <span>━━ Projected</span>
-            <span>━━ Selected leg</span>
-          </div>
-          {!points.length ? (
-            <p>Add a destination to compare departures.</p>
-          ) : (
-            <>
-              {trip.error && (
-                <p role="status">
-                  {loading ? 'Getting leg forecasts…' : trip.error}
-                </p>
-              )}
-              {(trip.landCrossing || later.landCrossing) && (
-                <p className="warning">
-                  Possible land crossing in a projection. Add waypoints and
-                  check the NOAA chart before relying on estimates.
-                </p>
-              )}
-              <div className="compare">
-                {[trip, later].map((result, index) => (
-                  <button
-                    key={index}
-                    disabled={index === 1 && !times.includes(depart + hour)}
-                    onClick={() => change({ depart: depart + index * hour })}
-                  >
-                    <strong>
-                      {index ? 'One hour later' : 'Selected'} ·{' '}
-                      {clock(depart + index * hour)}
-                    </strong>
-                    <b>
-                      {plan.round ? 'Back' : 'Arrive'} ~{' '}
-                      {result.range
-                        ? eta(result.range.earliest, depart) +
-                          ' – ' +
-                          eta(result.range.latest, depart)
-                        : eta(result.arrival, depart)}
-                    </b>
-                    {result.arrival ? (
-                      <span>
-                        {!result.range && (
-                          <>
-                            Base ETA only · speed range unavailable
-                            <br />
-                          </>
-                        )}
-                        {result.nm.toFixed(1)} nm ·{' '}
-                        {Math.round(
-                          (result.arrival - depart - index * hour) / 60000,
-                        )}{' '}
-                        min · {result.legs.filter((l) => l.turn).length}{' '}
-                        maneuvers
-                        <br />
-                        Peak gust under sail {number(result.peakGust)} kt
-                      </span>
-                    ) : loading ? (
-                      'Updating…'
-                    ) : (
-                      result.error || 'No estimate'
-                    )}
-                  </button>
-                ))}
-              </div>
-            </>
+          {(trip.landCrossing || later.landCrossing) && (
+            <p className="warning">
+              Possible land crossing in a projection. Add waypoints and check
+              the NOAA chart before relying on estimates.
+            </p>
           )}
         </div>
+        <div className="wrap route-overview">
+          {count > 0 && (
+            <section aria-label="Route legs">
+              <div className="row">
+                <h2>Legs</h2>
+                <span>Est. arrival</span>
+              </div>
+              <div className="leg-list" ref={legList}>
+                {stops.slice(1).map((to, i) => {
+                  const courses = trip.legs.filter(
+                    (course) => course.routeIndex === i,
+                  )
+                  const first = courses[0]
+                  const last = courses.at(-1)
+                  const arrival = i === count - 1 ? trip.arrival : last?.end
+                  const nm = first
+                    ? courses.reduce((sum, c) => sum + c.nm, 0)
+                    : distance(stops[i], to)
+                  return (
+                    <button
+                      key={i}
+                      aria-pressed={active === i}
+                      onClick={() => selectLeg(i, true)}
+                    >
+                      <span className="leg-number">{i + 1}</span>
+                      <span>
+                        {legEndpoints(plan, i)}
+                        <small>
+                          {first
+                            ? [legSail(courses), courseSummary(courses)]
+                                .filter(Boolean)
+                                .join(' · ')
+                            : 'Direct distance'}
+                        </small>
+                      </span>
+                      <span>{nm.toFixed(1)} nm</span>
+                      <strong>{arrival ? eta(arrival, depart) : '—'}</strong>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          )}
+          <section className="waypoints" aria-label="Waypoints">
+            {!count && <h2>Add a waypoint</h2>}
+            {points.length === 12 && !inspecting && (
+              <p>12 waypoint limit reached</p>
+            )}
+            {!!points.length && (
+              <>
+                <div className="row">
+                  <h2>
+                    {points.length} waypoint{points.length !== 1 ? 's' : ''}
+                  </h2>
+                  <button
+                    onClick={() => {
+                      setSelected(0)
+                      change({ points: [], finished: false, round: false })
+                    }}
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="waypoint-list">
+                  {points.map((p, i) => (
+                    <div key={i} className="row point">
+                      <span>
+                        {i + 1}.{' '}
+                        {stopName(p) ??
+                          p[1].toFixed(3) +
+                            '° N, ' +
+                            Math.abs(p[0]).toFixed(3) +
+                            '° W'}
+                      </span>
+                      {!inspecting && (
+                        <button
+                          aria-label={'Remove waypoint ' + (i + 1)}
+                          onClick={() =>
+                            change({ points: points.filter((_, j) => j !== i) })
+                          }
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            {!!points.length && (
+              <div className="route-ends">
+                <span>Start · {harbor.name}</span>
+                {home ? (
+                  <span className="finish">Finish · {harbor.name}</span>
+                ) : (
+                  <span>
+                    Waypoint {points.length} ·{' '}
+                    {stopName(points[points.length - 1]) ?? 'Last plotted'}
+                  </span>
+                )}
+              </div>
+            )}
+            {!inspecting && (
+              <>
+                <div className="chips">
+                  {harbors
+                    .filter((h) => h !== harbor)
+                    .map((h) => (
+                      <button
+                        key={h.name}
+                        disabled={
+                          points.length === 12 ||
+                          distance(
+                            points.at(-1) ?? harbor.position,
+                            h.position,
+                          ) <= 0.02
+                        }
+                        onClick={() => add(h.position)}
+                      >
+                        + {h.name}
+                      </button>
+                    ))}
+                </div>
+                <details className="stops" open>
+                  <summary>Food, drinks & fuel</summary>
+                  {harborStops.map((stop) => (
+                    <div className="row" key={stop.name}>
+                      <button
+                        disabled={
+                          points.length === 12 ||
+                          distance(
+                            points.at(-1) ?? harbor.position,
+                            stop.position,
+                          ) <= 0.02
+                        }
+                        onClick={() => add(stop.position)}
+                      >
+                        + {stop.name}
+                      </button>
+                      <a href={stop.url} target="_blank" rel="noreferrer">
+                        {stop.amenities} ↗
+                      </a>
+                    </div>
+                  ))}
+                  <small>
+                    Approximate approaches. Check guest access and hours. Stop
+                    time is excluded.
+                  </small>
+                </details>
+              </>
+            )}
+          </section>
+        </div>
+        <TripSummary
+          plan={plan}
+          trip={trip}
+          later={later}
+          loading={loading}
+          canDelay={times.includes(depart + hour)}
+          change={change}
+        />
       </section>
       <details className="wrap notices">
         <summary>
@@ -574,5 +576,128 @@ export default function Planner({
         </section>
       )}
     </>
+  )
+}
+
+type Projection = ReturnType<typeof compareSpeeds>
+
+function TripSummary({
+  plan,
+  trip,
+  later,
+  loading,
+  canDelay,
+  change,
+}: {
+  plan: Plan
+  trip: Projection
+  later: Projection
+  loading: boolean
+  canDelay: boolean
+  change: (update: Partial<Plan>) => void
+}) {
+  const { depart } = plan
+  const harbor = harbors[plan.harbor]
+  const home = isHomecoming(plan)
+  const stops = route(plan)
+  const miles = trip.arrival
+    ? trip.nm
+    : stops.slice(1).reduce((sum, to, i) => sum + distance(stops[i], to), 0)
+  return (
+    <div className="wrap trip-summary">
+      {plan.points.length > 0 && (
+        <>
+          <h2>Trip totals</h2>
+          <dl aria-label="Trip totals">
+            <div>
+              <dt>Departure</dt>
+              <dd>{clock(depart)}</dd>
+              <dd className="date">{day(depart)}</dd>
+            </div>
+            <div>
+              <dt>{home ? 'Back at harbor' : 'Arrival'}</dt>
+              <dd>{trip.arrival ? clock(trip.arrival) : '—'}</dd>
+              <dd className="date">
+                {trip.arrival
+                  ? day(trip.arrival)
+                  : loading
+                    ? 'Calculating…'
+                    : 'No estimate'}
+              </dd>
+            </div>
+            <div>
+              <dt>Duration</dt>
+              <dd>{trip.arrival ? duration(trip.arrival - depart) : '—'}</dd>
+            </div>
+            <div>
+              <dt>{trip.arrival ? 'Sailing distance' : 'Direct distance'}</dt>
+              <dd>{miles.toFixed(1)} nm</dd>
+            </div>
+          </dl>
+          <details>
+            <summary>Compare departures</summary>
+            <div className="compare">
+              {[trip, later].map((result, index) => (
+                <button
+                  key={index}
+                  disabled={index === 1 && !canDelay}
+                  onClick={() => change({ depart: depart + index * hour })}
+                >
+                  <strong>
+                    {index ? 'One hour later' : 'Selected'} ·{' '}
+                    {clock(depart + index * hour)}
+                  </strong>
+                  <b>
+                    {plan.round ? 'Back' : 'Arrive'} ~{' '}
+                    {result.range
+                      ? eta(result.range.earliest, depart) +
+                        ' – ' +
+                        eta(result.range.latest, depart)
+                      : eta(result.arrival, depart)}
+                  </b>
+                  {result.arrival ? (
+                    <span>
+                      {!result.range && (
+                        <>
+                          Base ETA only · speed range unavailable
+                          <br />
+                        </>
+                      )}
+                      {result.nm.toFixed(1)} nm ·{' '}
+                      {Math.round(
+                        (result.arrival - depart - index * hour) / 60000,
+                      )}{' '}
+                      min · {result.legs.filter((l) => l.turn).length} maneuvers
+                      <br />
+                      Peak gust under sail {number(result.peakGust)} kt
+                    </span>
+                  ) : loading ? (
+                    'Updating…'
+                  ) : (
+                    result.error || 'No estimate'
+                  )}
+                </button>
+              ))}
+            </div>
+          </details>
+        </>
+      )}
+      <details>
+        <summary>Sailing assumptions</summary>
+        <p>
+          Hull speed {hullSpeed(plan).toFixed(1)} kt from{' '}
+          {plan.model ? 'published waterline' : '85% of length'}. Allow{' '}
+          {harbor.exit} min per harbor exit or return, 1 min per turn and no
+          stopovers. Arrival windows include departures simulated at 15% faster
+          and slower speeds through water. The planner holds the starting wind
+          direction for each waypoint leg, updates midpoint wind speed hourly
+          and local current every 30 minutes, and uses 45° tacks and 150° broad
+          reaches. The planner tries shorter boards and detours around mapped
+          land. It checks approximate shorelines only. Currents are projected
+          along course only within 2 nm of a station with direction data. No
+          clearance checks.
+        </p>
+      </details>
+    </div>
   )
 }

@@ -10,7 +10,8 @@
   justify-content: space-between;
   gap: 6px;
   flex-wrap: wrap;
-  padding: 12px;
+  padding: 6px 4%;
+  border-top: 1px solid var(--line);
   font-size: 14px;
 }
 .chart-toolbar [role='group'] {
@@ -117,6 +118,11 @@
   font-size: 12px;
   font-weight: 600;
   opacity: 0.8;
+}
+.course-summary {
+  color: var(--teal);
+  font-weight: 600;
+  font-size: 13px;
 }
 .stage-select {
   justify-content: space-between;
@@ -368,9 +374,6 @@
   }
 }
 @media (max-width: 760px) {
-  .planner .chart {
-    order: -1;
-  }
   .chart-toolbar {
     font-size: 12px;
     padding: 8px 4px;

@@ -482,6 +482,36 @@ export function legSail(courses: Leg[]) {
   return pointOfSail(bearing(first.from, last.to), first.wind.direction)
 }
 
+export function courseSummary(courses: Leg[]) {
+  const counts = new Map<Turn, number>()
+  const angles = new Set<string>()
+  for (const { heading, wind, turn } of courses) {
+    if (turn) counts.set(turn, (counts.get(turn) ?? 0) + 1)
+    const angle = pointOfSail(heading, wind.direction)
+    if (angle) angles.add(angle)
+  }
+  const parts = [...counts].map(
+    ([turn, count]) =>
+      count + ' ' + turn.toLowerCase() + (count === 1 ? '' : 's'),
+  )
+  if (angles.size > 1 || !angles.has(legSail(courses) ?? '')) {
+    const coursesLabel = [...angles].join(' → ')
+    if (coursesLabel)
+      parts.push(
+        coursesLabel === 'Broad reach' && counts.has('Gybe')
+          ? 'Broad reaches'
+          : coursesLabel,
+      )
+  }
+  return parts.join(' · ')
+}
+
+export function duration(ms: number) {
+  const minutes = Math.max(1, Math.round(ms / 60000))
+  if (minutes < 60) return minutes + ' min'
+  return Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm'
+}
+
 export function legEndpoints(plan: Plan, i: number) {
   const stops = route(plan)
   function name(index: number) {

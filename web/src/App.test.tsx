@@ -9,7 +9,18 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
 import { WindControl } from './WindLines'
-import { hour, type Point } from './sailing'
+import {
+  clock,
+  day,
+  duration,
+  hour,
+  route,
+  grid,
+  midpoint,
+  sail,
+  type Weather,
+  type Point,
+} from './sailing'
 
 vi.mock('./BayMap', () => ({
   default: ({
@@ -86,6 +97,9 @@ it('plans a round trip and remembers a boat and waypoints', async () => {
   })
   fireEvent.click(screen.getByText('+ Sausalito'))
   fireEvent.click(screen.getByRole('checkbox'))
+  const comparison = screen.getByText('Compare departures')
+  expect(comparison.closest('details')).not.toHaveAttribute('open')
+  fireEvent.click(comparison)
   await waitFor(() => expect(screen.getAllByText(/Back ~ \d/)).toHaveLength(2))
   view.unmount()
   render(<App />)
@@ -119,6 +133,9 @@ it('keeps all waypoint legs selectable without forecasts and reveals the selecte
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Plan a sail' }))
   await screen.findByText(/Estimates stop at leg 1.*Wind forecast/)
+  const summary = within(screen.getByLabelText('Trip totals'))
+  expect(summary.getByText('Direct distance')).toBeVisible()
+  expect(summary.getByText('No estimate')).toBeVisible()
   const slider = screen.getByLabelText('Explore sailing legs')
   const last = screen
     .getByText('Leg 10 · Waypoint 9 → Waypoint 10')
@@ -236,7 +253,7 @@ it('shows maneuvers across map designs and inspects a finished one-way route unt
   fireEvent.click(await screen.findByText('West mark'))
   const overlay = within(screen.getByLabelText('Selected leg briefing'))
   await overlay.findByText(/^Tack ~/)
-  expect(overlay.getByText('Leg · Upwind')).toBeVisible()
+  expect(overlay.getByText('Upwind')).toBeVisible()
   expect(overlay.getByLabelText(/^Initial true course/)).toBeVisible()
   expect(overlay.getByText('Wind from W').parentElement).toHaveTextContent('12')
   expect(overlay.getByText('Current').parentElement).toHaveTextContent(
@@ -250,9 +267,9 @@ it('shows maneuvers across map designs and inspects a finished one-way route unt
   expect(screen.getByText('Wind field')).toBeVisible()
   fireEvent.click(screen.getByText('Wind lines'))
   expect(screen.queryByText('Wind field')).toBeNull()
-  expect(overlay.getByText('Leg · Downwind')).toBeVisible()
+  expect(overlay.getByText(/gybes? · Broad reaches/)).toBeVisible()
   const metrics = within(overlay.getByLabelText('Selected leg estimates'))
-  expect(metrics.getByText('Broad reach')).toBeVisible()
+  expect(metrics.getByText('Downwind')).toBeVisible()
   expect(metrics.getByText(/nm$/)).toBeVisible()
   expect(metrics.getByText(/min$|[0-9]m$/, { selector: 'dd' })).toBeVisible()
   expect(metrics.getByText(/kt$/)).toBeVisible()
@@ -300,4 +317,72 @@ it('offers a working departure after calm wind and applies it on request', async
   expect(overlay.getByText(/Calm wind/)).toBeVisible()
   fireEvent.click(alternative)
   expect(await overlay.findByLabelText('Selected leg estimates')).toBeVisible()
+})
+
+it('keeps whole-trip totals across legs and map views on a shared Sausalito return', async () => {
+  const plan = {
+    harbor: 1,
+    model: 'Catalina 425',
+    length: 42,
+    depart: Math.ceil(Date.now() / hour) * hour,
+    points: [
+      [-122.44653, 37.83176],
+      [-122.35027, 37.82899],
+      [-122.3725, 37.86964],
+      [-122.40292, 37.88934],
+    ] as Point[],
+    round: true,
+    directReturn: true,
+    finished: true,
+  }
+  const forecast = Array.from({ length: 24 }, (_, i) => ({
+    time: plan.depart + i * hour,
+    wind: 12,
+    direction: 47,
+    gust: 15,
+  })) as Weather[]
+  const stops = route(plan)
+  const weather = Object.fromEntries(
+    stops.slice(1).map((to, i) => [grid(midpoint(stops[i], to)), forecast]),
+  )
+  const trip = sail(plan, weather, {})
+  expect(trip.arrival).toBeTruthy()
+  vi.stubGlobal('fetch', async (path: string) => ({
+    ok: true,
+    json: async () => ({
+      updated: Date.now(),
+      data: path.includes('weather')
+        ? forecast
+        : path.includes('alerts')
+          ? { alerts: [] }
+          : [],
+    }),
+  }))
+  location.hash = encodeURIComponent(JSON.stringify(plan))
+  try {
+    render(<App />)
+    const totals = within(screen.getByLabelText('Trip totals'))
+    expect(await totals.findByText('Sailing distance')).toBeVisible()
+    expect(totals.getByText(clock(plan.depart))).toBeVisible()
+    expect(totals.getByText(clock(trip.arrival!))).toBeVisible()
+    expect(totals.getAllByText(day(trip.arrival!)).length).toBeGreaterThan(0)
+    expect(
+      totals.getByText(duration(trip.arrival! - plan.depart)),
+    ).toBeVisible()
+    expect(totals.getByText(trip.nm.toFixed(1) + ' nm')).toBeVisible()
+    const before = screen.getByLabelText('Trip totals').textContent
+    const legs = within(screen.getByLabelText('Route legs'))
+    fireEvent.click(
+      legs.getByRole('button', { name: /Waypoint 4 → Sausalito/ }),
+    )
+    for (const design of ['Passage', 'Helm', 'Timeline']) {
+      fireEvent.click(screen.getByText(design))
+      const overlay = screen.getByLabelText('Selected leg briefing')
+      expect(overlay).toHaveTextContent('Downwind')
+      expect(overlay).toHaveTextContent('5 gybes · Broad reaches')
+      expect(screen.getByLabelText('Trip totals').textContent).toBe(before)
+    }
+  } finally {
+    history.replaceState(null, '', location.pathname)
+  }
 })

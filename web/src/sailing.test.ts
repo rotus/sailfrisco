@@ -3,6 +3,7 @@ import {
   at,
   boats,
   courses,
+  courseSummary,
   compareSpeeds,
   crosses,
   sailingPath,
@@ -291,4 +292,23 @@ it('withholds the arrival range when slower sailing reaches calm wind', () => {
   expect(resumed.range?.latest).toBeCloseTo(
     hour + (remaining / (8 * 0.52 * 0.85)) * hour,
   )
+})
+
+it('describes the downwind return to Sausalito separately from its broad reaches', () => {
+  const mark: Point = [-122.40292, 37.88934]
+  const key = grid(midpoint(mark, harbors[1].position))
+  const forecast = [0, hour, 2 * hour, 3 * hour].map((time) => ({
+    time,
+    wind: 12,
+    direction: 47,
+    gust: 15,
+  })) as Weather[]
+  const trip = sail(
+    { ...plan, harbor: 1, points: [mark], round: true, directReturn: true },
+    { [key]: forecast },
+    {},
+  )
+  const back = trip.legs.filter((leg) => leg.routeIndex === 1)
+  expect(legSail(back)).toBe('Downwind')
+  expect(courseSummary(back)).toBe('5 gybes · Broad reaches')
 })

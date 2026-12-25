@@ -198,7 +198,7 @@ export function WindControl({
   return (
     <div className="wind-control">
       <button aria-pressed={shown} onClick={() => setShown(!shown)}>
-        Wind lines
+        Wind
       </button>
       {shown && children}
     </div>

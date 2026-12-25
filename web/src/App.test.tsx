@@ -265,7 +265,7 @@ it('shows maneuvers with a synchronized timeline and inspects a finished one-way
   expect(screen.queryByText('Wind field')).toBeNull()
   fireEvent.click(screen.getByText('Finish route'))
   expect(screen.getByText('Wind field')).toBeVisible()
-  fireEvent.click(screen.getByText('Wind lines'))
+  fireEvent.click(screen.getByRole('button', { name: 'Wind' }))
   expect(screen.queryByText('Wind field')).toBeNull()
   expect(overlay.getByText(/gybes? · Broad reaches/)).toBeVisible()
   const metrics = within(overlay.getByLabelText('Selected leg estimates'))

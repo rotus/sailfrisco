@@ -417,7 +417,7 @@ export default function BayMap({
               aria-pressed={showCurrents}
               onClick={() => setShowCurrents(!showCurrents)}
             >
-              Current lines
+              Current
             </button>
             {showCurrents &&
               (forecastTime == null ? (

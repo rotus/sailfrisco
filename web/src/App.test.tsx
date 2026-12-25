@@ -39,6 +39,7 @@ vi.mock('./BayMap', () => ({
         Wind field
       </WindControl>
       <button onClick={() => move(0, [-122.398, 37.8105])}>Drag east</button>
+      <button onClick={() => move(0, [-122.44, 37.82])}>Drop in place</button>
       <button onClick={returnToStart}>Start pin</button>
       <button onClick={() => add([-122.465, 37.8105])}>West mark</button>
       <button onClick={() => add([-122.398, 37.8105])}>East mark</button>
@@ -226,6 +227,7 @@ it('keeps a shared direct return and the saved plan intact on repeated Start cli
     render(<App />)
     fireEvent.click(await screen.findByText('Start pin'))
     fireEvent.click(screen.getByText('Edit route'))
+    fireEvent.click(screen.getByText('Drop in place'))
     expect(location.hash).toBe(shared)
     expect(localStorage.getItem(key)).toBe(saved)
     fireEvent.click(screen.getByText('Finish route'))

@@ -290,7 +290,12 @@ export default function Planner({
                   selected={active}
                   add={mapClick}
                   move={(index, point) => {
-                    if (inspecting) return
+                    const original = points[index]
+                    if (
+                      inspecting ||
+                      (original[0] === point[0] && original[1] === point[1])
+                    )
+                      return
                     const updated = points.slice()
                     updated[index] = point
                     change({ points: updated, finished: false })

@@ -8,7 +8,8 @@ import {
   isHomecoming,
   number,
   route,
-  stopName,
+  legEndpoints,
+  primarySail,
   type Plan,
   type sail,
 } from './sailing'
@@ -53,13 +54,27 @@ export default function LegOverlay({
         item.offsetLeft - (list.clientWidth - item.offsetWidth) / 2
     }
   }, [active, view])
-  function destination(i: number) {
-    const n = i < plan.points.length ? i + 1 : count - i - 1
-    return (
-      (home && i === count - 1 ? 'Finish · ' : '') +
-      (stopName(stops[i + 1]) ?? 'Waypoint ' + n)
-    )
-  }
+  const weather = first && (
+    <div className="stage-weather">
+      <div>
+        <span>Wind from</span>
+        <strong>
+          {compass(first.wind.direction)} {number(first.wind.wind)} kt
+        </strong>
+        Gusts {number(first.wind.gust)} kt
+      </div>
+      <div>
+        <span>Current</span>
+        <strong>
+          {first.current
+            ? flow(first.current) +
+              (Math.abs(first.current.speed) >= 0.05 ? ' kt' : '')
+            : 'Unavailable'}
+        </strong>
+        {first.current && first.site + ' · ' + first.current.depth + ' ft'}
+      </div>
+    </div>
+  )
   return (
     <>
       {view === 'Timeline' && (
@@ -76,7 +91,7 @@ export default function LegOverlay({
                   {leg ? clock(leg.start) : '—'} ·{' '}
                   {leg?.turn ?? (leg ? 'Direct' : 'No estimate')}
                 </span>
-                {i + 1}. {destination(i)}
+                {i + 1}. {legEndpoints(plan, i)}
               </button>
             )
           })}
@@ -93,10 +108,12 @@ export default function LegOverlay({
           </button>
           <div>
             <span>
-              Leg {active + 1} / {count} · {nm.toFixed(1)} nm
+              Leg {active + 1} / {count}{' '}
+              {home && active === count - 1 && ' · Finish'} · {nm.toFixed(1)} nm
               {!first && ' direct'}
             </span>
-            <strong>{destination(active)}</strong>
+            <strong>{legEndpoints(plan, active)}</strong>
+            {first && <b>{primarySail(courses)}</b>}
           </div>
           <button
             aria-label="Next leg"
@@ -130,40 +147,21 @@ export default function LegOverlay({
                 {day(first.start)} · {clock(first.start)}
                 {arrival && ' – ' + clock(arrival)}
               </span>
-              <strong>
+              <strong className={first.turn ?? undefined}>
                 {degrees(first.heading)} true ·{' '}
                 {first.turn ? first.turn + ' ~ ' + clock(first.end) : 'Direct'}
               </strong>
               {courses[1] && <b>Then {degrees(courses[1].heading)} true</b>}
+              {courses.length > 2 && (
+                <div>{courses.length - 1} maneuvers on this leg</div>
+              )}
               {next && last && (
                 <div>
                   At mark ~ {clock(last.end)} · {degrees(next.heading)} true
                 </div>
               )}
-              {courses.some((c) => c.land) && (
-                <b className="land-alert">Check shoreline crossing</b>
-              )}
             </div>
-            <div className="stage-weather">
-              <div>
-                <span>Wind from</span>
-                <strong>
-                  {compass(first.wind.direction)} {number(first.wind.wind)} kt
-                </strong>
-                Gusts {number(first.wind.gust)} kt
-              </div>
-              <div>
-                <span>Current</span>
-                <strong>
-                  {first.current
-                    ? flow(first.current) +
-                      (Math.abs(first.current.speed) >= 0.05 ? ' kt' : '')
-                    : 'Unavailable'}
-                </strong>
-                {first.current &&
-                  first.site + ' · ' + first.current.depth + ' ft'}
-              </div>
-            </div>
+            {view !== 'Helm' && weather}
           </>
         ) : (
           <div className="stage-course">
@@ -173,6 +171,12 @@ export default function LegOverlay({
           </div>
         )}
       </section>
+      {view === 'Helm' && first && (
+        <section className="helm-weather" aria-label="Leg conditions">
+          <header>Conditions · {clock(first.start)}</header>
+          {weather}
+        </section>
+      )}
     </>
   )
 }

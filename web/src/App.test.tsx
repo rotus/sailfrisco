@@ -8,17 +8,23 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
+import { WindControl } from './WindLines'
 import { hour, type Point } from './sailing'
 
 vi.mock('./BayMap', () => ({
   default: ({
+    inspecting,
     returnToStart,
     add,
   }: {
+    inspecting: boolean
     returnToStart: () => void
     add: (p: Point) => void
   }) => (
     <>
+      <WindControl key={inspecting ? 'inspect' : 'plot'} initial={inspecting}>
+        Wind field
+      </WindControl>
       <button onClick={returnToStart}>Start pin</button>
       <button onClick={() => add([-122.465, 37.8105])}>West mark</button>
       <button onClick={() => add([-122.398, 37.8105])}>East mark</button>
@@ -103,7 +109,9 @@ it('keeps all waypoint legs selectable without forecasts and reveals the selecte
   fireEvent.click(screen.getByRole('button', { name: 'Plan a sail' }))
   await screen.findByText(/Estimates stop at leg 1.*Wind forecast/)
   const slider = screen.getByLabelText('Explore sailing legs')
-  const last = screen.getByText('Leg 10 · Waypoint 10').closest('button')!
+  const last = screen
+    .getByText('Leg 10 · Waypoint 9 → Waypoint 10')
+    .closest('button')!
   last.scrollIntoView = vi.fn()
   fireEvent.change(slider, { target: { value: '9' } })
   expect(last).toHaveAttribute('aria-pressed', 'true')
@@ -113,19 +121,25 @@ it('keeps all waypoint legs selectable without forecasts and reveals the selecte
   })
   fireEvent.click(screen.getByRole('checkbox'))
   expect(slider).toHaveAttribute('max', '19')
-  expect(screen.getByText('Leg 20 · Return to harbor')).toBeVisible()
+  expect(screen.getByText('Leg 20 · Waypoint 1 → San Francisco')).toBeVisible()
 })
 
 it('switches artwork for each harbor and remembers the selected style', async () => {
   localStorage.setItem('sailfrisco.art', 'print')
   const view = render(<App />)
   const scene = () =>
-    view.container
-      .querySelector<HTMLElement>('.hero')!
-      .style.getPropertyValue('--scene')
+    view.container.querySelector<HTMLImageElement>('.hero .scene img')!.src
   expect(scene()).toContain('sf-sail.webp')
+  const first = view.container.querySelector('.scene img')!
+  fireEvent.load(first)
+  expect(first).toHaveClass('ready')
+  fireEvent.animationEnd(first)
   fireEvent.click(screen.getByText('Marina map'))
   expect(scene()).toContain('sf-topo.webp')
+  expect(first.parentElement).toBeNull()
+  expect(
+    view.container.querySelector<HTMLElement>('.scene')!.style.backgroundImage,
+  ).toContain('sf-sail.webp')
   fireEvent.change(screen.getByLabelText('Departure harbor'), {
     target: { value: '3' },
   })
@@ -142,17 +156,17 @@ it('closes a multi-stop route without adding a waypoint', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Plan a sail' }))
   fireEvent.click(screen.getByText('+ Tiburon'))
   fireEvent.click(screen.getByText('+ Ayala Cove'))
-  expect(screen.getByText('Leg 2 · Ayala Cove')).toBeVisible()
+  expect(screen.getByText('Leg 2 · Tiburon → Ayala Cove')).toBeVisible()
   expect(screen.queryByText(/Finish ·/)).toBeNull()
   fireEvent.click(screen.getByRole('checkbox'))
-  expect(screen.getByText('Leg 3 · Return to harbor')).toBeVisible()
+  expect(screen.getByText('Leg 3 · Ayala Cove → San Francisco')).toBeVisible()
   expect(screen.getByText('2 waypoints')).toBeVisible()
   expect(screen.getByText('Start · San Francisco')).toBeVisible()
   expect(screen.getAllByText('Finish · San Francisco')).toHaveLength(2)
   fireEvent.change(screen.getByLabelText('Return route'), {
     target: { value: 'retrace' },
   })
-  expect(screen.getByText('Leg 4 · Return to harbor')).toBeVisible()
+  expect(screen.getByText('Leg 4 · Tiburon → San Francisco')).toBeVisible()
   await screen.findByText(/Unavailable or stale/)
 })
 
@@ -213,9 +227,15 @@ it('shows maneuvers across map designs and inspects a finished one-way route unt
   await overlay.findByText(/true · Tack ~/)
   fireEvent.click(screen.getByText('East mark'))
   await overlay.findByText(/true · Gybe ~/)
+  expect(screen.queryByText('Wind field')).toBeNull()
   fireEvent.click(screen.getByText('Finish route'))
+  expect(screen.getByText('Wind field')).toBeVisible()
+  fireEvent.click(screen.getByText('Wind lines'))
+  expect(screen.queryByText('Wind field')).toBeNull()
   fireEvent.click(screen.getByText('B · Helm'))
   expect(overlay.getByLabelText('Initial true course')).toBeVisible()
+  expect(screen.getByLabelText('Leg conditions')).toHaveTextContent('Wind from')
+  expect(overlay.getByText('Broad reach')).toBeVisible()
   fireEvent.click(screen.getByText('West mark'))
   expect(overlay.getByText(/true · Tack ~/)).toBeVisible()
   fireEvent.click(screen.getByText('C · Timeline'))

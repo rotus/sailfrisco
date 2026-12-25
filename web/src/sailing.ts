@@ -1,3 +1,4 @@
+import TinyQueue from 'tinyqueue'
 import bay from './bay.json'
 
 export type Point = [number, number]
@@ -259,22 +260,49 @@ export function inBay([x, y]: Point) {
     return inside
   })
 }
-function crosses(a: Point, b: Point) {
-  const count = Math.ceil(distance(a, b) * 15)
-  for (let i = 1; i <= count; i++) {
-    const f = i / count
-    if (!inBay([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]))
-      return true
+// Test the intervals between shoreline intersections. A zone boundary can
+// separate two water polygons, and a small island can fall between samples.
+export function crosses(a: Point, b: Point) {
+  if (!inBay(a) || !inBay(b)) return true
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1]
+  const cuts = [0, 1]
+  for (const rows of shores) {
+    for (
+      let row = band(Math.min(a[1], b[1]));
+      row <= band(Math.max(a[1], b[1]));
+      row++
+    ) {
+      for (const [x, y, u, v] of rows.get(row) ?? []) {
+        const det = dx * (v - y) - dy * (u - x)
+        if (!det) continue
+        const t = ((x - a[0]) * (v - y) - (y - a[1]) * (u - x)) / det
+        const offset = ((x - a[0]) * dy - (y - a[1]) * dx) / det
+        if (t > 0 && t < 1 && offset >= 0 && offset <= 1) cuts.push(t)
+      }
+    }
+  }
+  if (cuts.length === 2) return false
+  cuts.sort((x, y) => x - y)
+  for (let i = 1; i < cuts.length; i++) {
+    if (cuts[i] - cuts[i - 1] < 1e-10) continue
+    const t = (cuts[i] + cuts[i - 1]) / 2
+    if (!inBay([a[0] + dx * t, a[1] + dy * t])) return true
   }
   return false
 }
 
-type Turn = 'Tack' | 'Gybe'
+type Turn = 'Tack' | 'Gybe' | 'Turn'
 export function courses(a: Point, b: Point, wind: number) {
   const heading = bearing(a, b)
   const offset = ((heading - wind + 540) % 360) - 180
+  // Grid diagonals can round just below the 45° limit.
   const turn: Turn | null =
-    Math.abs(offset) < 45 ? 'Tack' : Math.abs(offset) > 155 ? 'Gybe' : null
+    Math.abs(offset) < 45 - 1e-8
+      ? 'Tack'
+      : Math.abs(offset) > 155
+        ? 'Gybe'
+        : null
   if (!turn) return { turn, paths: [[a, b]] }
   const axis = turn === 'Tack' ? wind : wind + 180
   const angle = turn === 'Tack' ? 45 : 30
@@ -293,6 +321,108 @@ export function courses(a: Point, b: Point, wind: number) {
   })
   return { turn, paths }
 }
+// Alternating sides puts consecutive half-boards on the same heading.
+// Each cycle spans at most 0.9 nm, limiting lateral excursion to 0.45 nm.
+function boards(a: Point, b: Point, wind: number) {
+  const { turn, paths } = courses(a, b, wind)
+  if (!turn) return crosses(a, b) ? undefined : [a, b]
+  const count = Math.max(1, Math.ceil(distance(a, b) / 0.9))
+  for (const n of [count, count * 2, count * 4]) {
+    for (const side of [0, 1]) {
+      const path = [a]
+      for (let i = 0; i < n; i++) {
+        const bend = paths[(side + i) % 2][1]
+        path.push([
+          a[0] + (i * (b[0] - a[0]) + bend[0] - a[0]) / n,
+          a[1] + (i * (b[1] - a[1]) + bend[1] - a[1]) / n,
+        ])
+      }
+      path.push(b)
+      if (path.slice(1).every((end, i) => !crosses(path[i], end))) return path
+    }
+  }
+}
+
+// A* through nearby water cells. The grid is only a guide: smooth it
+// into the longest wind-compatible runs that still clear the shoreline.
+type Cell = {
+  point: Point
+  x: number
+  y: number
+  cost: number
+  score: number
+  parent?: Cell
+}
+function detour(a: Point, b: Point, wind: number) {
+  const step = 0.1
+  const queue = new TinyQueue<Cell>([], (a, b) => a.score - b.score)
+  queue.push({ point: a, x: 0, y: 0, cost: 0, score: 0 })
+  const costs = new Map([[0, 0]])
+  for (let attempts = 0; queue.length && attempts < 5000; attempts++) {
+    const cell = queue.pop()!
+    if (cell.cost > costs.get(cell.x * 1000 + cell.y)!) continue
+    if (distance(cell.point, b) < step * 1.6 && !crosses(cell.point, b)) {
+      const guide = [b]
+      for (let node: Cell | undefined = cell; node; node = node.parent)
+        guide.push(node.point)
+      const path = [a]
+      let index = guide.length - 1
+      while (index > 0) {
+        let target = 0
+        let run: Point[] | undefined
+        for (; target < index; target++) {
+          if (crosses(guide[index], guide[target])) continue
+          run = boards(guide[index], guide[target], wind)
+          if (run) break
+        }
+        if (!run) return
+        path.push(...run.slice(1))
+        index = target
+      }
+      return path
+    }
+    for (let x = cell.x - 1; x <= cell.x + 1; x++) {
+      for (let y = cell.y - 1; y <= cell.y + 1; y++) {
+        const key = x * 1000 + y
+        const cost = cell.cost + step * Math.hypot(x - cell.x, y - cell.y)
+        if (cost >= (costs.get(key) ?? Infinity) - 1e-8) continue
+        const point: Point = [a[0] + (x * step) / east, a[1] + (y * step) / 60]
+        if (crosses(cell.point, point)) continue
+        costs.set(key, cost)
+        queue.push({
+          point,
+          x,
+          y,
+          cost,
+          score: cost + distance(point, b),
+          parent: cell,
+        })
+      }
+    }
+  }
+}
+
+// Forecast requests resolve independently. Reuse geometry when only timing,
+// current, or boat speed changes during a re-render.
+const pathsByWind = new Map<string, Point[] | undefined>()
+export function sailingPath(a: Point, b: Point, wind: number) {
+  if (!inBay(a) || !inBay(b)) return
+  const key = [...a, ...b, wind].join(',')
+  if (pathsByWind.has(key)) return pathsByWind.get(key)
+  const path = boards(a, b, wind) ?? detour(a, b, wind)
+  if (pathsByWind.size >= 96)
+    pathsByWind.delete(pathsByWind.keys().next().value!)
+  pathsByWind.set(key, path)
+  return path
+}
+
+function maneuver(from: Point, via: Point, to: Point, wind: number): Turn {
+  const before = ((bearing(from, via) - wind + 540) % 360) - 180
+  const after = ((bearing(via, to) - wind + 540) % 360) - 180
+  if (before * after >= 0) return 'Turn'
+  return Math.abs(before - after) <= 180 ? 'Tack' : 'Gybe'
+}
+
 export type Leg = {
   routeIndex: number
   from: Point
@@ -305,8 +435,40 @@ export type Leg = {
   wind: Wind
   current?: Current
   site: string
-  land: boolean
 }
+export function primarySail(legs: Leg[]) {
+  const totals = new Map<string, number>()
+  for (const leg of legs) {
+    if (leg.wind.direction == null) continue
+    const angle = Math.abs(
+      ((leg.heading - leg.wind.direction + 540) % 360) - 180,
+    )
+    const name =
+      angle < 55
+        ? 'Close-hauled'
+        : angle < 80
+          ? 'Close reach'
+          : angle <= 100
+            ? 'Beam reach'
+            : angle <= 155.01
+              ? 'Broad reach'
+              : 'Run'
+    totals.set(name, (totals.get(name) ?? 0) + leg.nm)
+  }
+  return [...totals].sort((a, b) => b[1] - a[1])[0]?.[0]
+}
+
+export function legEndpoints(plan: Plan, i: number) {
+  const stops = route(plan)
+  function name(index: number) {
+    if (index === 0) return harbors[plan.harbor].name
+    const number =
+      index <= plan.points.length ? index : stops.length - 1 - index
+    return stopName(stops[index]) ?? 'Waypoint ' + number
+  }
+  return name(i) + ' → ' + name(i + 1)
+}
+
 export function sail(
   plan: Plan,
   weather: Record<string, Weather[]>,
@@ -332,12 +494,15 @@ export function sail(
       error = 'Wind forecast unavailable for this leg or date.'
       break
     }
-    const { turn, paths } = courses(a, b, wind.direction)
-    const clearPath = paths.find((p) =>
-      p.slice(1).every((end, j) => !crosses(p[j], end)),
-    )
-    if (!clearPath) landCrossing = true
-    const path = clearPath ?? paths[0]
+    const path = sailingPath(a, b, wind.direction)
+    if (!path) {
+      landCrossing = true
+      failedLeg = i - 1
+      error =
+        'No clear sailing path found. Move the waypoint or add a mark offshore.'
+      break
+    }
+    const firstCourse = legs.length
     for (let j = 1; j < path.length; j++) {
       const from = path[j - 1],
         to = path[j]
@@ -359,7 +524,7 @@ export function sail(
         (angle < 60 ? 0.75 : angle > 135 ? 0.83 : 1)
       if (throughWater < 0.5 || throughWater + projected < 0.5) {
         failedLeg = i - 1
-        if (j > 1) legs.pop()
+        legs.splice(firstCourse)
         error = 'Too little progress under sail. Try another departure.'
         break
       }
@@ -373,6 +538,10 @@ export function sail(
         peakGust = gust == null ? null : Math.max(peakGust, gust)
       }
       sailingTime += end - time
+      const turn =
+        j + 1 < path.length
+          ? maneuver(from, to, path[j + 1], wind.direction)
+          : null
       legs.push({
         routeIndex: i - 1,
         from,
@@ -381,18 +550,16 @@ export function sail(
         end,
         heading,
         nm,
-        turn: j === 1 ? turn : null,
+        turn,
         wind,
         current,
         site: site.name,
-        land: crosses(from, to),
       })
-      time = end + (j === 1 && turn ? 60000 : 0)
+      time = end + (turn ? 60000 : 0)
     }
     if (error) break
   }
   if (plan.round && legs.length) time += harbors[plan.harbor].exit * 60000
-  if (!error && landCrossing) error = 'Route crosses the approximate shoreline.'
   if (!error && legs.length && time - plan.depart > 24 * hour)
     error = 'Passage exceeds the 24-hour planning window.'
   return {

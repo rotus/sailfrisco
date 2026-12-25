@@ -9,8 +9,9 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Notice } from './feeds'
 import bay from './bay.json'
-import WindLines from './WindLines'
+import WindLines, { WindControl } from './WindLines'
 import {
+  crosses,
   distance,
   clock,
   midpoint,
@@ -54,7 +55,6 @@ export default function BayMap({
 }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<Map>()
-  const [showWind, setShowWind] = useState(false)
   const first = legs.find((l) => l.routeIndex === selected)
   // A stalled course still has a known start if we reached its previous mark.
   const forecastTime = !plan.points.length
@@ -165,14 +165,7 @@ export default function BayMap({
               source: 'legs',
               filter: ['==', 'type', 'sail'],
               paint: {
-                'line-color': [
-                  'case',
-                  ['get', 'land'],
-                  '#b7351a',
-                  ['get', 'active'],
-                  '#dc6317',
-                  '#007575',
-                ],
+                'line-color': ['case', ['get', 'active'], '#dc6317', '#007575'],
                 'line-width': ['case', ['get', 'active'], 6, 4],
               },
             },
@@ -228,8 +221,6 @@ export default function BayMap({
     )
     map.setPaintProperty('sail', 'line-color', [
       'case',
-      ['get', 'land'],
-      night ? '#ff7569' : '#b7351a',
       ['get', 'active'],
       night ? '#ffbd66' : '#dc6317',
       night ? '#6adac9' : '#007575',
@@ -252,7 +243,15 @@ export default function BayMap({
           left: side ? 310 : 68,
           right: 68,
           top: plotted && design === 'Timeline' ? 168 : 92,
-          bottom: !plotted || side ? 86 : width >= 800 ? 202 : 292,
+          bottom: !plotted
+            ? 86
+            : side
+              ? 164
+              : width >= 800
+                ? 230
+                : design === 'Helm'
+                  ? 410
+                  : 310,
         },
         duration: 0,
       })
@@ -330,14 +329,22 @@ export default function BayMap({
     plan.points.forEach((point, i) => {
       if (!stopName(point)) pin(point, String(i + 1), '')
     })
+    const activeCourses = legs.filter((l) => l.routeIndex === selected)
     legs.forEach((l) => {
-      if (l.turn)
+      const active = l.routeIndex === selected
+      if (l.turn) {
+        const prominent = active && l === activeCourses[0]
         pin(
           l.to,
-          l.routeIndex === selected ? l.turn + ' · ' + clock(l.end) : l.turn,
-          l.routeIndex === selected ? 'turn active-turn' : 'turn',
+          prominent ? l.turn + ' · ' + clock(l.end) : '',
+          'turn ' + l.turn + ' ' + (prominent ? 'active-turn' : 'bend'),
         )
-      if (l.routeIndex === selected && l.nm > 0.3) {
+      }
+      if (
+        active &&
+        l.nm > 0.3 &&
+        (activeCourses.length <= 3 || l === activeCourses[0])
+      ) {
         const el = document.createElement('span')
         el.className = 'course-arrow'
         const pointer = document.createElement('span')
@@ -357,13 +364,11 @@ export default function BayMap({
       ...points.slice(1).map((to, i) => ({
         type: 'direct',
         points: [points[i], to],
-        land: false,
         active: selected === i && !legs.some((l) => l.routeIndex === i),
       })),
       ...legs.map((l) => ({
         type: 'sail',
         points: [l.from, l.to],
-        land: l.land,
         active: l.routeIndex === selected,
       })),
     ]
@@ -371,7 +376,9 @@ export default function BayMap({
       type: 'FeatureCollection',
       features: paths
         .sort((a, b) => Number(a.active) - Number(b.active))
-        .filter((p) => p.points.length >= 2)
+        .filter(
+          (p) => p.type !== 'direct' || !crosses(p.points[0], p.points[1]),
+        )
         .map(({ points, ...properties }) => ({
           type: 'Feature',
           properties,
@@ -384,25 +391,18 @@ export default function BayMap({
     <div className={inspecting ? 'map inspecting' : 'map'}>
       <div ref={container} className="canvas" />
       {map && (
-        <div className="wind-control">
-          <button
-            aria-pressed={showWind}
-            onClick={() => setShowWind(!showWind)}
-          >
-            Wind lines
-          </button>
-          {showWind &&
-            (forecastTime == null ? (
-              <span>Leg time unavailable</span>
-            ) : (
-              <WindLines
-                map={map}
-                depart={forecastTime}
-                night={night}
-                anchor={anchor}
-              />
-            ))}
-        </div>
+        <WindControl key={inspecting ? 'inspect' : 'plot'} initial={inspecting}>
+          {forecastTime == null ? (
+            <span>Leg time unavailable</span>
+          ) : (
+            <WindLines
+              map={map}
+              depart={forecastTime}
+              night={night}
+              anchor={anchor}
+            />
+          )}
+        </WindControl>
       )}
       {failed && (
         <p>Map needs WebGL. Use the harbor shortcuts to plot a trip.</p>

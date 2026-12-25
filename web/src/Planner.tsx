@@ -9,6 +9,8 @@ import {
   distance,
   harbors,
   isHomecoming,
+  primarySail,
+  legEndpoints,
   nearestLeg,
   harborStops,
   stopName,
@@ -286,9 +288,10 @@ export default function Planner({
               {harbor.exit} min per harbor exit or return, 1 min per turn and no
               stopovers. Arrival windows show 15% faster or slower sailing with
               fixed conditions. Estimated speeds use waypoint-leg midpoint wind,
-              45° tacks and 150° broad reaches. Currents are projected along
-              course only within 2 nm of a station with direction data. No
-              clearance checks.
+              45° tacks and 150° broad reaches. The planner tries shorter boards
+              and detours around mapped land. It checks approximate shorelines
+              only. Currents are projected along course only within 2 nm of a
+              station with direction data. No clearance checks.
             </p>
           </details>
         </aside>
@@ -475,7 +478,6 @@ export default function Planner({
           )}
           <div className="legs" ref={cards}>
             {stops.slice(1).map((to, i) => {
-              const destination = i < points.length ? i + 1 : count - i - 1
               const courses = trip.legs.filter((l) => l.routeIndex === i)
               const last = courses.at(-1)
               const direct = distance(stops[i], to)
@@ -486,16 +488,14 @@ export default function Planner({
                   onClick={() => selectLeg(i)}
                 >
                   <strong>
-                    Leg {i + 1} ·{' '}
-                    {destination
-                      ? (stopName(to) ?? 'Waypoint ' + destination)
-                      : 'Return to harbor'}
+                    Leg {i + 1} · {legEndpoints(plan, i)}
                   </strong>
                   {home && i === count - 1 && (
                     <span className="finish">Finish · {harbor.name}</span>
                   )}
                   {last ? (
                     <>
+                      <strong>{primarySail(courses)}</strong>
                       <b>
                         Arrive ~{' '}
                         {eta(i === count - 1 ? trip.arrival : last.end, depart)}
@@ -516,7 +516,7 @@ export default function Planner({
                             : 'Current unavailable'}
                           {l.current?.direction == null ? ' · Wind only' : ''}
                           {l.turn && (
-                            <b>
+                            <b className={l.turn}>
                               {l.turn} ~ {clock(l.end)}
                             </b>
                           )}
@@ -543,7 +543,9 @@ export default function Planner({
                 ? 'Suggested tack to clear the upwind no-go angle.'
                 : segments[0].turn === 'Gybe'
                   ? 'Suggested gybe to connect two broad reaches.'
-                  : 'Direct sailing angle.'}{' '}
+                  : segments[0].turn === 'Turn'
+                    ? 'Suggested course change around mapped land.'
+                    : 'Direct sailing angle.'}{' '}
               {(segments[1] ?? next) &&
                 'Next course ' +
                   (Math.round((segments[1] ?? next).heading) % 360) +

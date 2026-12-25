@@ -181,3 +181,21 @@ export default function WindLines({
     </span>
   )
 }
+
+export function WindControl({
+  initial,
+  children,
+}: {
+  initial: boolean
+  children: React.ReactNode
+}) {
+  const [shown, setShown] = useState(initial)
+  return (
+    <div className="wind-control">
+      <button aria-pressed={shown} onClick={() => setShown(!shown)}>
+        Wind lines
+      </button>
+      {shown && children}
+    </div>
+  )
+}

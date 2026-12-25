@@ -3,6 +3,9 @@ import {
   at,
   boats,
   courses,
+  crosses,
+  sailingPath,
+  primarySail,
   distance,
   grid,
   harbors,
@@ -96,4 +99,44 @@ it('cycles retraced legs even without projected tracks', () => {
   expect(nearestLeg(tap, stops, [], 0)).toBe(1)
   expect(nearestLeg(tap, stops, [], 1)).toBe(2)
   expect(nearestLeg(tap, stops, [], 2)).toBe(1)
+})
+
+it('keeps long boards near the route and counts every turn', () => {
+  const from = harbors[0].position
+  const to: Point = [from[0], 37.85]
+  const forecast = [{ time: 0, wind: 14, direction: 0, gust: 19 }] as Weather[]
+  const trip = sail(
+    { ...plan, points: [to] },
+    { [grid(midpoint(from, to))]: forecast },
+    {},
+  )
+  expect(trip.legs.length).toBeGreaterThan(2)
+  expect(primarySail(trip.legs)).toBe('Close-hauled')
+  for (const [i, l] of trip.legs.entries()) {
+    expect(distance(l.to, [from[0], l.to[1]])).toBeLessThanOrEqual(0.451)
+    if (i > 0) expect(l.start - trip.legs[i - 1].end).toBeCloseTo(60000)
+  }
+})
+it('clears Angel Island, Alcatraz and the Alameda approach at multiple wind angles', () => {
+  const pairs: [Point, Point][] = [
+    [
+      [-122.433, 37.84],
+      [-122.433, 37.886],
+    ],
+    [
+      [-122.44, 37.827],
+      [-122.41, 37.827],
+    ],
+    [harbors[0].position, harbors[3].position],
+  ]
+  for (const [from, to] of pairs) {
+    expect(crosses(from, to)).toBe(true)
+    for (const wind of [0, 90, 180, 270]) {
+      const path = sailingPath(from, to, wind)!
+      expect(path[0]).toEqual(from)
+      expect(path.at(-1)).toEqual(to)
+      path.slice(1).forEach((pt, i) => expect(crosses(path[i], pt)).toBe(false))
+    }
+  }
+  expect(sailingPath(a, [-122.42, 37.775], 0)).toBeUndefined()
 })

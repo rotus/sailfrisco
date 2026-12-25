@@ -299,3 +299,100 @@
   font-size: 14px;
   z-index: 3;
 }
+.map .pin.Tack {
+  background: #6544a3;
+}
+.map .pin.Gybe {
+  background: #00658e;
+}
+.map .pin.Turn {
+  background: #815122;
+}
+.map .pin.bend {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+}
+.legs .Tack,
+.stage-course .Tack {
+  color: #6544a3;
+}
+.legs .Gybe,
+.stage-course .Gybe {
+  color: #00658e;
+}
+.Helm .Tack {
+  color: #d2baff;
+}
+.Helm .Gybe {
+  color: #82def9;
+}
+.helm-weather {
+  position: absolute;
+  z-index: 4;
+  bottom: 36px;
+  right: 60px;
+  width: 300px;
+  color: #f5faf9;
+  background: #102f3cf7;
+  border: 1px solid #ffffff40;
+  border-radius: 16px;
+  box-shadow: 0 6px 22px #0e37402b;
+  padding: 14px 18px;
+  font-size: 12px;
+}
+.helm-weather header {
+  margin-bottom: 8px;
+  color: #9ce2d3;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.helm-weather strong {
+  font-size: 17px;
+  display: block;
+  margin: 2px 0;
+}
+.helm-weather span {
+  opacity: 0.78;
+}
+.Helm .stage-course {
+  padding-bottom: 0;
+  border: 0;
+}
+@container (max-width:799px) {
+  .Helm.plotted .map {
+    min-height: 805px;
+  }
+  .Helm .leg-overlay {
+    bottom: 162px;
+    grid-template-columns: 84px 1fr;
+  }
+  .Helm .dial {
+    display: grid;
+    width: 78px;
+    height: 78px;
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .Helm .dial b {
+    font-size: 19px;
+  }
+  .Helm .stage-course {
+    grid-column: 2;
+  }
+  .helm-weather {
+    width: auto;
+    inset: auto 8px 32px;
+    padding: 10px 14px;
+  }
+  .helm-weather .stage-weather {
+    flex-direction: row;
+  }
+  .helm-weather strong {
+    font-size: 14px;
+  }
+  .map-stage.Helm.plotted .maplibregl-ctrl-bottom-right {
+    bottom: 365px;
+  }
+}

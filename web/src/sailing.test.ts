@@ -150,3 +150,24 @@ it('finds a long water passage from Alameda into San Pablo Bay', () => {
     .slice(1)
     .forEach((point, i) => expect(crosses(path[i], point)).toBe(false))
 })
+
+it('omits straight-through joins on the Alameda detour', () => {
+  const from = harbors[0].position
+  const to = harbors[3].position
+  const forecast = Array.from({ length: 6 }, (_, i) => ({
+    time: i * hour,
+    wind: 14,
+    direction: 90,
+    gust: 18,
+  })) as Weather[]
+  const trip = sail(
+    { ...plan, points: [to] },
+    { [grid(midpoint(from, to))]: forecast },
+    {},
+  )
+  expect(trip.legs.length).toBeGreaterThan(1)
+  trip.legs.slice(1).forEach((leg, i) => {
+    const change = ((leg.heading - trip.legs[i].heading + 540) % 360) - 180
+    expect(Math.abs(change)).toBeGreaterThan(1e-7)
+  })
+})

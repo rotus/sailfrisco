@@ -377,6 +377,14 @@ function detour(a: Point, b: Point, wind: number) {
           if (run) break
         }
         if (!run) return
+        // A guide cell can join two runs without changing course.
+        const previous = path.at(-2)
+        if (previous) {
+          const incoming = bearing(previous, run[0])
+          const outgoing = bearing(run[0], run[1])
+          const change = ((outgoing - incoming + 540) % 360) - 180
+          if (Math.abs(change) < 1e-7 && !crosses(previous, run[1])) path.pop()
+        }
         path.push(...run.slice(1))
         index = target
       }

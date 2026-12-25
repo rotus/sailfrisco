@@ -10,7 +10,8 @@ import {
   harbors,
   isHomecoming,
   firstManeuver,
-  primarySail,
+  legSail,
+  pointOfSail,
   legEndpoints,
   nearestLeg,
   harborStops,
@@ -301,13 +302,13 @@ export default function Planner({
         <div className="chart">
           <div className="chart-toolbar">
             <div role="group" aria-label="Map design">
-              {['Passage', 'Helm', 'Timeline'].map((name, i) => (
+              {['Passage', 'Helm', 'Timeline'].map((name) => (
                 <button
                   key={name}
                   aria-pressed={name === view}
                   onClick={() => setView(name)}
                 >
-                  {'ABC'[i]} · {name}
+                  {name}
                 </button>
               ))}
             </div>
@@ -498,7 +499,7 @@ export default function Planner({
                   )}
                   {last ? (
                     <>
-                      <strong>{primarySail(courses)}</strong>
+                      <strong>{legSail(courses)}</strong>
                       <b>
                         Arrive ~{' '}
                         {eta(i === count - 1 ? trip.arrival : last.end, depart)}
@@ -506,7 +507,8 @@ export default function Planner({
                       {courses.map((l, j) => (
                         <span key={j}>
                           {clock(l.start)} · {Math.round(l.heading) % 360}° true
-                          · {l.nm.toFixed(1)} nm
+                          · {l.nm.toFixed(1)} nm ·{' '}
+                          {pointOfSail(l.heading, l.wind.direction)}
                           <br />
                           {compass(l.wind.direction)} {number(l.wind.wind)} kt ·{' '}
                           {l.current

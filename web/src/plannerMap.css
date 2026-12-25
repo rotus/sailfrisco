@@ -130,6 +130,7 @@
   background: #e4f0ed;
   border-radius: 50%;
 }
+.navigation,
 .stage-course,
 .stage-weather {
   grid-row: 1/3;
@@ -143,48 +144,108 @@
 .stage-weather > div {
   flex: 1;
 }
-.Helm .place {
-  color: #b4d0d7;
-  text-shadow: 0 0 3px #102f3c;
+.course-reading {
+  --needle: #c55222;
+  text-align: center;
 }
-.Helm .leg-overlay {
-  color: #f5faf9;
-  background: #102f3cf7;
-  border: 1px solid #ffffff40;
+.wind-reading {
+  --needle: #007570;
 }
-.Helm .leg-overlay b {
-  color: #ffc47e;
+.current-reading {
+  --needle: #255ca3;
 }
-.Helm input {
-  accent-color: #ffbd66;
-}
-.Helm .dial {
-  margin: auto;
+.dial {
+  margin: 4px auto;
   border-radius: 50%;
   width: 112px;
-  height: 112px;
+  aspect-ratio: 1;
   display: grid;
-  align-content: center;
+  place-content: center;
   text-align: center;
   position: relative;
   background:
-    radial-gradient(circle, #102f3c 62%, transparent 63%),
-    repeating-conic-gradient(#85b9c3 0 1deg, transparent 1deg 10deg);
+    radial-gradient(circle, white 55%, transparent 56%),
+    repeating-conic-gradient(#57727d 0 1.5deg, transparent 1.5deg 30deg),
+    repeating-conic-gradient(#bfd0d2 0 1deg, transparent 1deg 10deg);
+  box-shadow: inset 0 0 0 1px #cedcdd;
 }
-.dial b {
-  font-size: 26px;
-}
-.dial span {
+.dial i {
   position: absolute;
-  inset: 0;
+  inset: -2px;
 }
-.dial span::before {
+.dial i::before {
   content: '';
   display: block;
-  width: 0;
   margin: auto;
-  border: 6px solid transparent;
-  border-bottom: 12px solid #ffc47e;
+  width: 12px;
+  height: 14px;
+  background: var(--needle);
+  clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%);
+}
+.leg-overlay .dial b {
+  font-size: 26px;
+  line-height: 1.15;
+  color: var(--needle);
+}
+.dial small {
+  font-weight: 700;
+  color: var(--quiet);
+}
+.Passage .leg-overlay {
+  grid-template-columns: minmax(190px, 1fr) 1.25fr 1fr;
+  gap: 4px 14px;
+  border: 1px solid white;
+  background: #fffefafa;
+}
+.Passage .navigation,
+.Passage .stage-weather,
+.Helm .navigation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.Passage .navigation,
+.Passage .stage-weather {
+  align-self: stretch;
+  align-items: flex-start;
+  border-left: 1px solid var(--line);
+  padding-left: 14px;
+}
+.Passage .stage-course {
+  align-self: center;
+}
+.Passage .stage-weather {
+  text-align: center;
+}
+.Passage .course-reading {
+  flex: 0 0 86px;
+}
+.Passage .dial {
+  width: 78px;
+}
+.Passage .dial b {
+  font-size: 19px;
+}
+.Passage .stage-weather > div,
+.course-reading {
+  font-size: 12px;
+  font-weight: 600;
+}
+.Passage .stage-weather span,
+.course-reading span {
+  color: var(--needle);
+  opacity: 1;
+  font-weight: 700;
+}
+.Passage .current-site {
+  font-size: 11px;
+  color: var(--quiet);
+}
+.Passage .stage-course strong {
+  margin: 4px 0;
+}
+.Helm .navigation {
+  flex-direction: column;
 }
 .stage-strip {
   top: 62px;
@@ -222,8 +283,6 @@
   }
   .Helm .stage-course {
     text-align: center;
-    padding-bottom: 14px;
-    border-bottom: 1px solid #ffffff38;
   }
   .Helm .stage-course strong {
     font-size: 19px;
@@ -250,6 +309,7 @@
   .leg-overlay > input {
     grid-column: 1/-1;
   }
+  .navigation,
   .stage-course,
   .stage-weather {
     grid-row: 3;
@@ -259,9 +319,7 @@
     flex-direction: column;
     gap: 4px;
   }
-  .Helm .dial {
-    display: none;
-  }
+
   .map-stage.plotted .maplibregl-ctrl-bottom-right {
     bottom: 244px;
   }
@@ -321,21 +379,15 @@
 .stage-course .Gybe {
   color: #00658e;
 }
-.Helm .Tack {
-  color: #d2baff;
-}
-.Helm .Gybe {
-  color: #82def9;
-}
 .helm-weather {
   position: absolute;
   z-index: 4;
   bottom: 36px;
   right: 60px;
   width: 300px;
-  color: #f5faf9;
-  background: #102f3cf7;
-  border: 1px solid #ffffff40;
+  color: var(--ink);
+  background: #fffefaf7;
+  border: 1px solid white;
   border-radius: 16px;
   box-shadow: 0 6px 22px #0e37402b;
   padding: 14px 18px;
@@ -343,7 +395,7 @@
 }
 .helm-weather header {
   margin-bottom: 8px;
-  color: #9ce2d3;
+  color: var(--teal);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -356,10 +408,6 @@
 .helm-weather span {
   opacity: 0.78;
 }
-.Helm .stage-course {
-  padding-bottom: 0;
-  border: 0;
-}
 @container (max-width:799px) {
   .Helm.plotted .map {
     min-height: 805px;
@@ -368,19 +416,18 @@
     bottom: 162px;
     grid-template-columns: 84px 1fr;
   }
+  .Helm .navigation {
+    flex-direction: row;
+    grid-column: 1 / -1;
+  }
   .Helm .dial {
-    display: grid;
     width: 78px;
     height: 78px;
-    grid-column: 1;
-    grid-row: 3;
   }
   .Helm .dial b {
     font-size: 19px;
   }
-  .Helm .stage-course {
-    grid-column: 2;
-  }
+
   .helm-weather {
     width: auto;
     inset: auto 8px 32px;
@@ -394,5 +441,75 @@
   }
   .map-stage.Helm.plotted .maplibregl-ctrl-bottom-right {
     bottom: 365px;
+  }
+}
+
+@container (max-width:799px) {
+  .Passage.plotted .map {
+    min-height: 810px;
+  }
+  .Passage .leg-overlay {
+    grid-template-columns: 1.2fr 1fr;
+    gap: 8px;
+  }
+  .Passage .navigation,
+  .Passage .stage-weather {
+    padding: 10px 0 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    gap: 6px;
+  }
+
+  .Passage .course-reading {
+    flex-basis: 76px;
+  }
+  .Passage .dial {
+    width: 68px;
+  }
+  .Passage .dial b {
+    font-size: 16px;
+  }
+  .Passage .stage-weather span,
+  .Passage .course-reading span {
+    display: grid;
+    place-items: center;
+    height: 2.9em;
+  }
+  .Passage .stage-weather {
+    flex-direction: row;
+  }
+  .map-stage.Passage.plotted .maplibregl-ctrl-bottom-right {
+    bottom: 310px;
+  }
+}
+@container (max-width:509px) {
+  .Passage .leg-overlay {
+    grid-template-columns: 1fr 2fr;
+  }
+  .Passage .navigation {
+    display: contents;
+  }
+  .Passage .course-reading {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .Passage .stage-weather {
+    grid-column: 2;
+    border: 0;
+    padding: 0;
+  }
+  .Passage .stage-course {
+    grid-column: 1/-1;
+    grid-row: 4;
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
+    text-align: center;
+  }
+  .Passage .stage-course > * {
+    display: inline-block;
+    margin: 0 4px;
+  }
+  .map-stage.Passage.plotted .maplibregl-ctrl-bottom-right {
+    bottom: 370px;
   }
 }

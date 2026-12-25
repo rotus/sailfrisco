@@ -28,12 +28,10 @@ async function loadWind(signal: AbortSignal, update: (data: Forecast) => void) {
 export default function WindLines({
   map,
   depart,
-  night,
   anchor,
 }: {
   map: Map
   anchor?: { position: Point; wind: Wind }
-  night: boolean
   depart: number
 }) {
   const [weather, setWeather] = useState<Forecast>()
@@ -76,7 +74,7 @@ export default function WindLines({
       canvas.hidden = false
       const ctx = context!
       ctx.scale(scale, scale)
-      ctx.strokeStyle = night ? '#abe8ff' : '#146390'
+      ctx.strokeStyle = '#146390'
       ctx.lineWidth = 1.6
       ctx.lineCap = 'round'
       // Clip strokes to the same marine-zone outlines as the basemap.
@@ -161,7 +159,7 @@ export default function WindLines({
       motion.removeEventListener('change', drawField)
       canvas.remove()
     }
-  }, [map, samples, night])
+  }, [map, samples])
   const speeds = samples.map((s) => s.speed)
   return (
     <span role="status">

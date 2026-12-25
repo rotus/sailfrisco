@@ -77,7 +77,6 @@ export default function BayMap({
         : undefined,
     [wind, lng, lat],
   )
-  const night = design === 'Helm'
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let view: Map
@@ -212,20 +211,14 @@ export default function BayMap({
     map.setPaintProperty(
       'land',
       'background-color',
-      night ? '#234858' : timeline ? '#f3ebde' : '#efeedf',
+      timeline ? '#f3ebde' : '#efeedf',
     )
     map.setPaintProperty(
       'water',
       'fill-color',
-      night ? '#092738' : timeline ? '#c9dfef' : '#cbe6e5',
+      timeline ? '#c9dfef' : '#cbe6e5',
     )
-    map.setPaintProperty('sail', 'line-color', [
-      'case',
-      ['get', 'active'],
-      night ? '#ffbd66' : '#dc6317',
-      night ? '#6adac9' : '#007575',
-    ])
-  }, [map, design, night])
+  }, [map, design])
   const bends = JSON.stringify(legs.filter((l) => l.turn).map((l) => l.to))
   useEffect(() => {
     if (!map) return
@@ -249,7 +242,7 @@ export default function BayMap({
               ? 164
               : width >= 800
                 ? 230
-                : design === 'Helm'
+                : design !== 'Timeline'
                   ? 410
                   : 310,
         },
@@ -396,12 +389,7 @@ export default function BayMap({
           {forecastTime == null ? (
             <span>Leg time unavailable</span>
           ) : (
-            <WindLines
-              map={map}
-              depart={forecastTime}
-              night={night}
-              anchor={anchor}
-            />
+            <WindLines map={map} depart={forecastTime} anchor={anchor} />
           )}
         </WindControl>
       )}

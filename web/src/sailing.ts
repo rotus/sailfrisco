@@ -450,26 +450,23 @@ export function firstManeuver(courses: Leg[]) {
   return { course: courses[index], following: courses[index + 1] }
 }
 
-export function primarySail(legs: Leg[]) {
-  const totals = new Map<string, number>()
-  for (const leg of legs) {
-    if (leg.wind.direction == null) continue
-    const angle = Math.abs(
-      ((leg.heading - leg.wind.direction + 540) % 360) - 180,
-    )
-    const name =
-      angle < 55
-        ? 'Close-hauled'
-        : angle < 80
-          ? 'Close reach'
-          : angle <= 100
-            ? 'Beam reach'
-            : angle <= 155.01
-              ? 'Broad reach'
-              : 'Run'
-    totals.set(name, (totals.get(name) ?? 0) + leg.nm)
-  }
-  return [...totals].sort((a, b) => b[1] - a[1])[0]?.[0]
+export function pointOfSail(heading: number, windFrom: number | null) {
+  if (windFrom == null) return
+  const angle = Math.abs(((heading - windFrom + 540) % 360) - 180)
+  if (angle < 45 - 1e-8) return 'Upwind'
+  if (angle < 55) return 'Close-hauled'
+  if (angle < 80) return 'Close reach'
+  if (angle <= 100) return 'Beam reach'
+  if (angle <= 155) return 'Broad reach'
+  return 'Downwind'
+}
+
+// A waypoint bearing can be downwind even when both boards are broad reaches.
+export function legSail(courses: Leg[]) {
+  const first = courses[0]
+  const last = courses.at(-1)
+  if (!first || !last) return
+  return pointOfSail(bearing(first.from, last.to), first.wind.direction)
 }
 
 export function legEndpoints(plan: Plan, i: number) {

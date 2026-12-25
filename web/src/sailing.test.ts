@@ -5,7 +5,8 @@ import {
   courses,
   crosses,
   sailingPath,
-  primarySail,
+  legSail,
+  pointOfSail,
   distance,
   grid,
   harbors,
@@ -111,7 +112,12 @@ it('keeps long boards near the route and counts every turn', () => {
     {},
   )
   expect(trip.legs.length).toBeGreaterThan(2)
-  expect(primarySail(trip.legs)).toBe('Close-hauled')
+  expect(legSail(trip.legs)).toBe('Upwind')
+  expect(
+    trip.legs.every(
+      (l) => pointOfSail(l.heading, l.wind.direction) === 'Close-hauled',
+    ),
+  ).toBe(true)
   for (const [i, l] of trip.legs.entries()) {
     expect(distance(l.to, [from[0], l.to[1]])).toBeLessThanOrEqual(0.451)
     if (i > 0) expect(l.start - trip.legs[i - 1].end).toBeCloseTo(60000)
@@ -186,4 +192,19 @@ it('keeps local currents without counting straight joins as turns', () => {
     expect(Boolean(trip.legs[i].turn)).toBe(Math.abs(change) > 1e-7)
     if (!trip.legs[i].turn) expect(leg.start).toBe(trip.legs[i].end)
   })
+})
+
+it('classifies each bearing relative to wind from the north across 360°', () => {
+  expect(
+    [350, 315, 60, 270, 130, 180].map((heading) => pointOfSail(heading, 0)),
+  ).toEqual([
+    'Upwind',
+    'Close-hauled',
+    'Close reach',
+    'Beam reach',
+    'Broad reach',
+    'Downwind',
+  ])
+  expect(pointOfSail(5, 355)).toBe('Upwind')
+  expect(pointOfSail(90, null)).toBeUndefined()
 })

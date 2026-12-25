@@ -10,7 +10,8 @@ import {
   route,
   legEndpoints,
   firstManeuver,
-  primarySail,
+  legSail,
+  pointOfSail,
   type Plan,
   type sail,
 } from './sailing'
@@ -26,6 +27,35 @@ type Props = {
 
 const degrees = (heading: number) =>
   String(Math.round(heading) % 360).padStart(3, '0') + '°'
+
+function Dial({
+  label,
+  angle,
+  value,
+  unit,
+}: {
+  label: string
+  angle: number | null
+  value: string | number
+  unit: string
+}) {
+  return (
+    <div
+      className="dial"
+      role="img"
+      aria-label={label + ', ' + value + ' ' + unit}
+    >
+      {angle != null && (
+        <i
+          aria-hidden="true"
+          style={{ transform: 'rotate(' + angle + 'deg)' }}
+        />
+      )}
+      <b>{value}</b>
+      <small>{unit}</small>
+    </div>
+  )
+}
 
 export default function LegOverlay({
   view,
@@ -57,24 +87,74 @@ export default function LegOverlay({
         item.offsetLeft - (list.clientWidth - item.offsetWidth) / 2
     }
   }, [active, view])
+  const passage = view === 'Passage'
+  const current = first?.current
+  const slack = current && Math.abs(current.speed) < 0.05
   const weather = first && (
     <div className="stage-weather">
-      <div>
-        <span>Wind from</span>
-        <strong>
-          {compass(first.wind.direction)} {number(first.wind.wind)} kt
-        </strong>
-        Gusts {number(first.wind.gust)} kt
+      <div className="wind-reading">
+        {passage ? (
+          <>
+            <span>Wind from {compass(first.wind.direction)}</span>
+            <Dial
+              label={'Wind from ' + compass(first.wind.direction)}
+              angle={first.wind.direction}
+              value={number(first.wind.wind)}
+              unit="kt"
+            />
+          </>
+        ) : (
+          <>
+            <span>Wind from</span>
+            <strong>
+              {compass(first.wind.direction)} {number(first.wind.wind)} kt
+            </strong>
+          </>
+        )}
+        <div>Gusts {number(first.wind.gust)} kt</div>
       </div>
-      <div>
-        <span>Current</span>
-        <strong>
-          {first.current
-            ? flow(first.current) +
-              (Math.abs(first.current.speed) >= 0.05 ? ' kt' : '')
-            : 'Unavailable'}
-        </strong>
-        {first.current && first.site + ' · ' + first.current.depth + ' ft'}
+      <div className="current-reading">
+        {passage ? (
+          <>
+            <span>
+              {current?.direction != null && !slack
+                ? 'Current to ' + compass(current.direction)
+                : 'Current'}
+            </span>
+            <Dial
+              label={
+                current ? 'Current ' + flow(current) : 'Current unavailable'
+              }
+              angle={slack ? null : (current?.direction ?? null)}
+              value={current ? Math.abs(current.speed).toFixed(1) : '—'}
+              unit="kt"
+            />
+            <div>
+              {!current
+                ? 'Unavailable'
+                : slack
+                  ? 'Near slack'
+                  : current.speed > 0
+                    ? 'Flood'
+                    : 'Ebb'}
+            </div>
+          </>
+        ) : (
+          <>
+            <span>Current</span>
+            <strong>
+              {first.current
+                ? flow(first.current) +
+                  (Math.abs(first.current.speed) >= 0.05 ? ' kt' : '')
+                : 'Unavailable'}
+            </strong>
+          </>
+        )}
+        {current && (
+          <div className="current-site">
+            {first.site} · {current.depth} ft
+          </div>
+        )}
       </div>
     </div>
   )
@@ -118,7 +198,7 @@ export default function LegOverlay({
               {!first && ' direct'}
             </span>
             <strong>{legEndpoints(plan, active)}</strong>
-            {first && <b>{primarySail(courses)}</b>}
+            {first && <b>Leg · {legSail(courses)}</b>}
           </div>
           <button
             aria-label="Next leg"
@@ -139,34 +219,44 @@ export default function LegOverlay({
         />
         {first ? (
           <>
-            {view === 'Helm' && (
-              <div className="dial" aria-label="Initial true course">
-                <span
-                  style={{ transform: 'rotate(' + first.heading + 'deg)' }}
-                />
-                <b>{degrees(first.heading)}</b>True
-              </div>
-            )}
-            <div className="stage-course" aria-live="polite">
-              <span>
-                {day(first.start)} · {clock(first.start)}
-                {arrival && ' – ' + clock(arrival)}
-              </span>
-              <strong className={maneuver?.course.turn ?? undefined}>
-                {degrees(first.heading)} true ·{' '}
-                {maneuver
-                  ? maneuver.course.turn + ' ~ ' + clock(maneuver.course.end)
-                  : 'Direct'}
-              </strong>
-              {maneuver?.following && (
-                <b>Then {degrees(maneuver?.following.heading)} true</b>
-              )}
-              {turnCount > 1 && <div>{turnCount} maneuvers on this leg</div>}
-              {next && last && (
-                <div>
-                  At mark ~ {clock(last.end)} · {degrees(next.heading)} true
+            <div className="navigation">
+              {view !== 'Timeline' && (
+                <div className="course-reading">
+                  {passage && <span>Course</span>}
+                  <Dial
+                    label="Initial true course"
+                    angle={first.heading}
+                    value={degrees(first.heading)}
+                    unit="True"
+                  />
+                  {passage && (
+                    <div>
+                      {pointOfSail(first.heading, first.wind.direction)}
+                    </div>
+                  )}
                 </div>
               )}
+              <div className="stage-course" aria-live="polite">
+                <span>
+                  {day(first.start)} · {clock(first.start)}
+                  {arrival && ' – ' + clock(arrival)}
+                </span>
+                <strong className={maneuver?.course.turn ?? undefined}>
+                  {view === 'Timeline' && degrees(first.heading) + ' true · '}
+                  {maneuver
+                    ? maneuver.course.turn + ' ~ ' + clock(maneuver.course.end)
+                    : 'Direct'}
+                </strong>
+                {maneuver?.following && (
+                  <b>Then {degrees(maneuver?.following.heading)} true</b>
+                )}
+                {turnCount > 1 && <div>{turnCount} maneuvers on this leg</div>}
+                {next && last && (
+                  <div>
+                    At mark ~ {clock(last.end)} · {degrees(next.heading)} true
+                  </div>
+                )}
+              </div>
             </div>
             {view !== 'Helm' && weather}
           </>

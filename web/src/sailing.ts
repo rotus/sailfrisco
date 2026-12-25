@@ -377,14 +377,6 @@ function detour(a: Point, b: Point, wind: number) {
           if (run) break
         }
         if (!run) return
-        // A guide cell can join two runs without changing course.
-        const previous = path.at(-2)
-        if (previous) {
-          const incoming = bearing(previous, run[0])
-          const outgoing = bearing(run[0], run[1])
-          const change = ((outgoing - incoming + 540) % 360) - 180
-          if (Math.abs(change) < 1e-7 && !crosses(previous, run[1])) path.pop()
-        }
         path.push(...run.slice(1))
         index = target
       }
@@ -425,9 +417,16 @@ export function sailingPath(a: Point, b: Point, wind: number) {
   return path
 }
 
-function maneuver(from: Point, via: Point, to: Point, wind: number): Turn {
+function maneuver(
+  from: Point,
+  via: Point,
+  to: Point,
+  wind: number,
+): Turn | null {
   const before = ((bearing(from, via) - wind + 540) % 360) - 180
   const after = ((bearing(via, to) - wind + 540) % 360) - 180
+  // Keep both midpoint current samples when a guide cell lies on a straight run.
+  if (Math.abs(((after - before + 540) % 360) - 180) < 1e-7) return null
   if (before * after >= 0) return 'Turn'
   return Math.abs(before - after) <= 180 ? 'Tack' : 'Gybe'
 }
@@ -445,6 +444,12 @@ export type Leg = {
   current?: Current
   site: string
 }
+export function firstManeuver(courses: Leg[]) {
+  const index = courses.findIndex((course) => course.turn)
+  if (index < 0) return
+  return { course: courses[index], following: courses[index + 1] }
+}
+
 export function primarySail(legs: Leg[]) {
   const totals = new Map<string, number>()
   for (const leg of legs) {

@@ -9,6 +9,7 @@ import {
   number,
   route,
   legEndpoints,
+  firstManeuver,
   primarySail,
   type Plan,
   type sail,
@@ -38,6 +39,8 @@ export default function LegOverlay({
   const count = stops.length - 1
   const courses = trip.legs.filter((l) => l.routeIndex === active)
   const first = courses[0]
+  const maneuver = firstManeuver(courses)
+  const turnCount = courses.filter((course) => course.turn).length
   const last = courses.at(-1)
   const next = trip.legs.find((l) => l.routeIndex === active + 1)
   const home = isHomecoming(plan)
@@ -80,7 +83,8 @@ export default function LegOverlay({
       {view === 'Timeline' && (
         <div ref={strip} className="stage-strip" aria-label="Passage timeline">
           {stops.slice(1).map((_, i) => {
-            const leg = trip.legs.find((l) => l.routeIndex === i)
+            const stage = trip.legs.filter((l) => l.routeIndex === i)
+            const leg = stage[0]
             return (
               <button
                 key={i}
@@ -89,7 +93,8 @@ export default function LegOverlay({
               >
                 <span>
                   {leg ? clock(leg.start) : '—'} ·{' '}
-                  {leg?.turn ?? (leg ? 'Direct' : 'No estimate')}
+                  {firstManeuver(stage)?.course.turn ??
+                    (leg ? 'Direct' : 'No estimate')}
                 </span>
                 {i + 1}. {legEndpoints(plan, i)}
               </button>
@@ -147,14 +152,16 @@ export default function LegOverlay({
                 {day(first.start)} · {clock(first.start)}
                 {arrival && ' – ' + clock(arrival)}
               </span>
-              <strong className={first.turn ?? undefined}>
+              <strong className={maneuver?.course.turn ?? undefined}>
                 {degrees(first.heading)} true ·{' '}
-                {first.turn ? first.turn + ' ~ ' + clock(first.end) : 'Direct'}
+                {maneuver
+                  ? maneuver.course.turn + ' ~ ' + clock(maneuver.course.end)
+                  : 'Direct'}
               </strong>
-              {courses[1] && <b>Then {degrees(courses[1].heading)} true</b>}
-              {courses.length > 2 && (
-                <div>{courses.length - 1} maneuvers on this leg</div>
+              {maneuver?.following && (
+                <b>Then {degrees(maneuver?.following.heading)} true</b>
               )}
+              {turnCount > 1 && <div>{turnCount} maneuvers on this leg</div>}
               {next && last && (
                 <div>
                   At mark ~ {clock(last.end)} · {degrees(next.heading)} true

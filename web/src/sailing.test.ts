@@ -151,23 +151,39 @@ it('finds a long water passage from Alameda into San Pablo Bay', () => {
     .forEach((point, i) => expect(crosses(path[i], point)).toBe(false))
 })
 
-it('omits straight-through joins on the Alameda detour', () => {
-  const from = harbors[0].position
-  const to = harbors[3].position
+it('keeps local currents without counting straight joins as turns', () => {
+  const from = harbors[3].position
+  const to = harbors[1].position
   const forecast = Array.from({ length: 6 }, (_, i) => ({
     time: i * hour,
     wind: 14,
-    direction: 90,
+    direction: 105,
     gust: 18,
   })) as Weather[]
   const trip = sail(
-    { ...plan, points: [to] },
+    { ...plan, harbor: 3, points: [to] },
     { [grid(midpoint(from, to))]: forecast },
-    {},
+    {
+      SFB1210: forecast.map(({ time }) => ({
+        time,
+        speed: 1,
+        direction: 270,
+        depth: 10,
+      })),
+    },
   )
-  expect(trip.legs.length).toBeGreaterThan(1)
+  expect(
+    trip.legs.some(
+      (leg, i) =>
+        leg.current &&
+        i > 0 &&
+        !trip.legs[i - 1].current &&
+        !trip.legs[i - 1].turn,
+    ),
+  ).toBe(true)
   trip.legs.slice(1).forEach((leg, i) => {
     const change = ((leg.heading - trip.legs[i].heading + 540) % 360) - 180
-    expect(Math.abs(change)).toBeGreaterThan(1e-7)
+    expect(Boolean(trip.legs[i].turn)).toBe(Math.abs(change) > 1e-7)
+    if (!trip.legs[i].turn) expect(leg.start).toBe(trip.legs[i].end)
   })
 })

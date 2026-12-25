@@ -333,7 +333,8 @@ export default function BayMap({
     legs.forEach((l) => {
       const active = l.routeIndex === selected
       if (l.turn) {
-        const prominent = active && l === activeCourses[0]
+        const prominent =
+          active && l === activeCourses.find((course) => course.turn)
         pin(
           l.to,
           prominent ? l.turn + ' · ' + clock(l.end) : '',

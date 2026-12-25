@@ -9,6 +9,7 @@ import {
   distance,
   harbors,
   isHomecoming,
+  firstManeuver,
   primarySail,
   legEndpoints,
   nearestLeg,
@@ -71,7 +72,9 @@ export default function Planner({
     })
   }
   const segments = trip.legs.filter((l) => l.routeIndex === active)
-  const next = trip.legs.find((l) => l.routeIndex === active + 1)
+  const maneuver = firstManeuver(segments)
+  const next =
+    maneuver?.following ?? trip.legs.find((l) => l.routeIndex === active + 1)
   const harbor = harbors[plan.harbor]
   const home = isHomecoming(plan)
   const inspecting = count > 0 && (plan.finished ?? home)
@@ -539,17 +542,15 @@ export default function Planner({
           </div>
           {segments.length > 0 && (
             <p>
-              {segments[0].turn === 'Tack'
+              {maneuver?.course.turn === 'Tack'
                 ? 'Suggested tack to clear the upwind no-go angle.'
-                : segments[0].turn === 'Gybe'
+                : maneuver?.course.turn === 'Gybe'
                   ? 'Suggested gybe to connect two broad reaches.'
-                  : segments[0].turn === 'Turn'
+                  : maneuver?.course.turn === 'Turn'
                     ? 'Suggested course change around mapped land.'
                     : 'Direct sailing angle.'}{' '}
-              {(segments[1] ?? next) &&
-                'Next course ' +
-                  (Math.round((segments[1] ?? next).heading) % 360) +
-                  '° true.'}
+              {next &&
+                'Next course ' + (Math.round(next.heading) % 360) + '° true.'}
             </p>
           )}
         </section>

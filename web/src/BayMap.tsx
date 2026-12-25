@@ -12,6 +12,8 @@ import bay from './bay.json'
 import WindLines from './WindLines'
 import {
   distance,
+  clock,
+  midpoint,
   destinations,
   isHomecoming,
   stopName,
@@ -31,6 +33,8 @@ const places: [string, Point][] = [
   ['Raccoon Strait', [-122.44, 37.873]],
 ]
 type Props = {
+  view: string
+  inspecting: boolean
   notices: Notice[]
   plan: Plan
   legs: Leg[]
@@ -39,6 +43,8 @@ type Props = {
   returnToStart: () => void
 }
 export default function BayMap({
+  view: design,
+  inspecting,
   notices,
   plan,
   legs,
@@ -49,6 +55,23 @@ export default function BayMap({
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<Map>()
   const [showWind, setShowWind] = useState(false)
+  const first = legs.find((l) => l.routeIndex === selected)
+  const forecastTime = plan.points.length ? first?.start : plan.depart
+  const stops = route(plan)
+  const anchorPoint = first
+    ? midpoint(stops[selected], stops[selected + 1])
+    : undefined
+  const lng = anchorPoint?.[0]
+  const lat = anchorPoint?.[1]
+  const wind = first?.wind
+  const anchor = useMemo(
+    () =>
+      wind && lng != null && lat != null
+        ? { position: [lng, lat] as Point, wind }
+        : undefined,
+    [wind, lng, lat],
+  )
+  const night = design === 'Helm'
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let view: Map
@@ -186,14 +209,54 @@ export default function BayMap({
   }, [map, add])
   useEffect(() => {
     if (!map) return
+    const timeline = design === 'Timeline'
+    map.setPaintProperty(
+      'land',
+      'background-color',
+      night ? '#234858' : timeline ? '#f3ebde' : '#efeedf',
+    )
+    map.setPaintProperty(
+      'water',
+      'fill-color',
+      night ? '#092738' : timeline ? '#c9dfef' : '#cbe6e5',
+    )
+    map.setPaintProperty('sail', 'line-color', [
+      'case',
+      ['get', 'land'],
+      night ? '#ff7569' : '#b7351a',
+      ['get', 'active'],
+      night ? '#ffbd66' : '#dc6317',
+      night ? '#6adac9' : '#007575',
+    ])
+  }, [map, design, night])
+  const bends = JSON.stringify(legs.filter((l) => l.turn).map((l) => l.to))
+  useEffect(() => {
+    if (!map) return
     const bounds = new LngLatBounds([-122.49, 37.794], [-122.32, 37.89])
     for (const { position } of destinations) bounds.extend(position)
-    for (const point of route(plan)) bounds.extend(point)
-    map.fitBounds(bounds, {
-      padding: { left: 75, right: 75, top: 68, bottom: 78 },
-      duration: 0,
-    })
-  }, [map, plan.harbor, plan.points]) // eslint-disable-line react-hooks/exhaustive-deps
+    for (const point of plan.points) bounds.extend(point)
+    for (const turn of JSON.parse(bends)) bounds.extend(turn)
+    function fit() {
+      if (!map) return
+      const width = map.getContainer().clientWidth
+      const plotted = plan.points.length > 0
+      const side = plotted && design === 'Helm' && width >= 800
+      map.fitBounds(bounds, {
+        padding: {
+          left: side ? 310 : 68,
+          right: 68,
+          top: plotted && design === 'Timeline' ? 168 : 92,
+          bottom: !plotted || side ? 86 : width >= 800 ? 202 : 292,
+        },
+        duration: 0,
+      })
+    }
+    fit()
+    map.on('resize', fit)
+    return () => {
+      map.off('resize', fit)
+    }
+  }, [map, plan.points, bends, design])
   // Keep focused harbor buttons mounted across route and forecast updates.
   const pins = useMemo(
     () =>
@@ -237,6 +300,7 @@ export default function BayMap({
           (visits.length ? visits.join(', ') + ' · ' : '') + harbor.name
         el.title = 'Add ' + harbor.name
       }
+      if (inspecting) el.title = 'Inspect leg near ' + harbor.name
       el.onclick = (event) => {
         event.stopPropagation()
         if (isStart) {
@@ -244,7 +308,7 @@ export default function BayMap({
         } else add(harbor.position)
       }
     }
-  }, [pins, plan, returnToStart, add])
+  }, [pins, plan, returnToStart, add, inspecting])
   useEffect(() => {
     if (!map) return
     map
@@ -261,7 +325,25 @@ export default function BayMap({
       if (!stopName(point)) pin(point, String(i + 1), '')
     })
     legs.forEach((l) => {
-      if (l.turn) pin(l.to, l.turn, 'turn')
+      if (l.turn)
+        pin(
+          l.to,
+          l.routeIndex === selected ? l.turn + ' · ' + clock(l.end) : l.turn,
+          l.routeIndex === selected ? 'turn active-turn' : 'turn',
+        )
+      if (l.routeIndex === selected && l.nm > 0.3) {
+        const el = document.createElement('span')
+        el.className = 'course-arrow'
+        const pointer = document.createElement('span')
+        pointer.textContent = '➤'
+        pointer.style.transform = 'rotate(' + (l.heading - 90) + 'deg)'
+        el.append(pointer)
+        markers.push(
+          new Marker({ element: el, rotationAlignment: 'map' })
+            .setLngLat(midpoint(l.from, l.to))
+            .addTo(map),
+        )
+      }
     })
     const source = map.getSource<GeoJSONSource>('legs')
     const points = route(plan)
@@ -282,6 +364,7 @@ export default function BayMap({
     source?.setData({
       type: 'FeatureCollection',
       features: paths
+        .sort((a, b) => Number(a.active) - Number(b.active))
         .filter((p) => p.points.length >= 2)
         .map(({ points, ...properties }) => ({
           type: 'Feature',
@@ -292,7 +375,7 @@ export default function BayMap({
     return () => markers.forEach((m) => m.remove())
   }, [map, plan, legs, selected, notices])
   return (
-    <div className="map">
+    <div className={inspecting ? 'map inspecting' : 'map'}>
       <div ref={container} className="canvas" />
       {map && (
         <div className="wind-control">
@@ -302,7 +385,17 @@ export default function BayMap({
           >
             Wind lines
           </button>
-          {showWind && <WindLines map={map} depart={plan.depart} />}
+          {showWind &&
+            (forecastTime == null ? (
+              <span>Leg time unavailable</span>
+            ) : (
+              <WindLines
+                map={map}
+                depart={forecastTime}
+                night={night}
+                anchor={anchor}
+              />
+            ))}
         </div>
       )}
       {failed && (

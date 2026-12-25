@@ -10,6 +10,7 @@ import {
   hullSpeed,
   inBay,
   midpoint,
+  nearestLeg,
   route,
   sail,
   type Plan,
@@ -86,4 +87,13 @@ it('uses later wind when delaying departure', () => {
   const delayed = sail({ ...plan, depart: hour }, weather, {})
   expect(delayed.arrival! - hour).toBeLessThan(trip.arrival!)
   expect(trip.legs[0].start).toBe(15 * 60000)
+})
+
+it('cycles retraced legs even without projected tracks', () => {
+  const c: Point = [-122.4, 37.83]
+  const stops = [a, b, c, b, a]
+  const tap = midpoint(b, c)
+  expect(nearestLeg(tap, stops, [], 0)).toBe(1)
+  expect(nearestLeg(tap, stops, [], 1)).toBe(2)
+  expect(nearestLeg(tap, stops, [], 2)).toBe(1)
 })

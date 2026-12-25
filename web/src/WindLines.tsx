@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import bay from './bay.json'
 import type { Map } from 'maplibre-gl'
-import { clock, grid, type Wind } from './sailing'
+import { clock, grid, type Wind, type Point } from './sailing'
 import { windAt, windSites, windSamples } from './wind'
 
 type Forecast = Record<string, Wind[]>
@@ -28,8 +28,12 @@ async function loadWind(signal: AbortSignal, update: (data: Forecast) => void) {
 export default function WindLines({
   map,
   depart,
+  night,
+  anchor,
 }: {
   map: Map
+  anchor?: { position: Point; wind: Wind }
+  night: boolean
   depart: number
 }) {
   const [weather, setWeather] = useState<Forecast>()
@@ -47,8 +51,8 @@ export default function WindLines({
     }
   }, [])
   const samples = useMemo(
-    () => windSamples(weather ?? {}, depart),
-    [weather, depart],
+    () => windSamples(weather ?? {}, depart, anchor),
+    [weather, depart, anchor],
   )
   useEffect(() => {
     if (!samples.length) return
@@ -72,7 +76,7 @@ export default function WindLines({
       canvas.hidden = false
       const ctx = context!
       ctx.scale(scale, scale)
-      ctx.strokeStyle = '#146390'
+      ctx.strokeStyle = night ? '#abe8ff' : '#146390'
       ctx.lineWidth = 1.6
       ctx.lineCap = 'round'
       // Clip strokes to the same marine-zone outlines as the basemap.
@@ -157,7 +161,7 @@ export default function WindLines({
       motion.removeEventListener('change', drawField)
       canvas.remove()
     }
-  }, [map, samples])
+  }, [map, samples, night])
   const speeds = samples.map((s) => s.speed)
   return (
     <span role="status">
@@ -167,9 +171,11 @@ export default function WindLines({
         'Unavailable'
       ) : (
         <>
-          {clock(depart)} · {Math.round(Math.min(...speeds))}–
+          Forecast {clock(depart)} · {Math.round(Math.min(...speeds))}–
           {Math.round(Math.max(...speeds))} kt
-          {samples.length < windSites.length ? ' · Partial' : ''}
+          {windSamples(weather, depart).length < windSites.length
+            ? ' · Partial'
+            : ''}
         </>
       )}
     </span>

@@ -9,6 +9,7 @@ import {
   distance,
   harbors,
   isHomecoming,
+  nearestLeg,
   harborStops,
   stopName,
   hour,
@@ -19,6 +20,8 @@ import {
   type Point,
 } from './sailing'
 import { Harbor } from './Conditions'
+import LegOverlay from './LegOverlay'
+import './plannerMap.css'
 import type { Feeds } from './feeds'
 const BayMap = lazy(() => import('./BayMap'))
 
@@ -36,6 +39,7 @@ export default function Planner({
   change: (update: Partial<Plan>) => void
   feeds: Feeds
 }) {
+  const [view, setView] = useState('Passage')
   const [selected, setSelected] = useState(0)
   const [share, setShare] = useState<{ plan: Plan; text: string }>()
   const { weather, currents, loading } = feeds
@@ -51,8 +55,14 @@ export default function Planner({
   const count = stops.length - 1
   const active = Math.min(selected, count - 1)
   const cards = useRef<HTMLDivElement>(null)
-  function selectLeg(index: number) {
+  function selectLeg(index: number, fromMap = false) {
     setSelected(index)
+    if (fromMap) {
+      const card = cards.current?.children[index] as HTMLElement | undefined
+      if (card && cards.current)
+        cards.current.scrollLeft = card.offsetLeft - cards.current.offsetLeft
+      return
+    }
     cards.current?.children[index]?.scrollIntoView?.({
       block: 'nearest',
       inline: 'nearest',
@@ -62,12 +72,19 @@ export default function Planner({
   const next = trip.legs.find((l) => l.routeIndex === active + 1)
   const harbor = harbors[plan.harbor]
   const home = isHomecoming(plan)
+  const inspecting = count > 0 && (plan.finished ?? home)
+  function mapClick(point: Point) {
+    if (inspecting) selectLeg(nearestLeg(point, stops, trip.legs, active), true)
+    else add(point)
+  }
   function add(p: Point) {
     if (
       points.length < 12 &&
       distance(points.at(-1) ?? harbor.position, p) > 0.02
-    )
-      change({ points: [...points, p] })
+    ) {
+      setSelected(points.length)
+      change({ points: [...points, p], finished: false })
+    }
   }
   async function copy() {
     const url = new URL(location.href)
@@ -146,7 +163,12 @@ export default function Planner({
             <input
               type="checkbox"
               checked={plan.round}
-              onChange={(e) => change({ round: e.target.checked })}
+              onChange={(e) =>
+                change({
+                  round: e.target.checked,
+                  finished: points.length > 0 && e.target.checked,
+                })
+              }
             />
           </label>
           {plan.round && (
@@ -164,51 +186,61 @@ export default function Planner({
             </label>
           )}
           <p>
-            {points.length === 12
-              ? '12 waypoint limit reached'
-              : 'Tap the map or choose a harbor. Tap Start to close the route.'}
+            {inspecting
+              ? 'Select a leg on the map. Tap again to switch overlapping legs.'
+              : points.length === 12
+                ? '12 waypoint limit reached'
+                : 'Tap the map or choose a harbor. Tap Start to close the route.'}
           </p>
-          <div className="chips">
-            {harbors
-              .filter((h) => h !== harbor)
-              .map((h) => (
-                <button
-                  key={h.name}
-                  disabled={
-                    points.length === 12 ||
-                    distance(points.at(-1) ?? harbor.position, h.position) <=
-                      0.02
-                  }
-                  onClick={() => add(h.position)}
-                >
-                  + {h.name}
-                </button>
-              ))}
-          </div>
-          <details className="stops" open>
-            <summary>Food, drinks & fuel</summary>
-            {harborStops.map((stop) => (
-              <div className="row" key={stop.name}>
-                <button
-                  disabled={
-                    points.length === 12 ||
-                    distance(points.at(-1) ?? harbor.position, stop.position) <=
-                      0.02
-                  }
-                  onClick={() => add(stop.position)}
-                >
-                  + {stop.name}
-                </button>
-                <a href={stop.url} target="_blank" rel="noreferrer">
-                  {stop.amenities} ↗
-                </a>
+          {!inspecting && (
+            <>
+              <div className="chips">
+                {harbors
+                  .filter((h) => h !== harbor)
+                  .map((h) => (
+                    <button
+                      key={h.name}
+                      disabled={
+                        points.length === 12 ||
+                        distance(
+                          points.at(-1) ?? harbor.position,
+                          h.position,
+                        ) <= 0.02
+                      }
+                      onClick={() => add(h.position)}
+                    >
+                      + {h.name}
+                    </button>
+                  ))}
               </div>
-            ))}
-            <small>
-              Approximate approaches. Check guest access and hours. Stop time is
-              excluded.
-            </small>
-          </details>
+              <details className="stops" open>
+                <summary>Food, drinks & fuel</summary>
+                {harborStops.map((stop) => (
+                  <div className="row" key={stop.name}>
+                    <button
+                      disabled={
+                        points.length === 12 ||
+                        distance(
+                          points.at(-1) ?? harbor.position,
+                          stop.position,
+                        ) <= 0.02
+                      }
+                      onClick={() => add(stop.position)}
+                    >
+                      + {stop.name}
+                    </button>
+                    <a href={stop.url} target="_blank" rel="noreferrer">
+                      {stop.amenities} ↗
+                    </a>
+                  </div>
+                ))}
+                <small>
+                  Approximate approaches. Check guest access and hours. Stop
+                  time is excluded.
+                </small>
+              </details>
+            </>
+          )}
           {!!points.length && (
             <>
               <div className="row">
@@ -218,7 +250,7 @@ export default function Planner({
                 <button
                   onClick={() => {
                     setSelected(0)
-                    change({ points: [] })
+                    change({ points: [], finished: false, round: false })
                   }}
                 >
                   Clear
@@ -232,14 +264,16 @@ export default function Planner({
                       '° N, ' +
                       Math.abs(p[0]).toFixed(3) +
                       '° W'}
-                  <button
-                    aria-label={'Remove waypoint ' + (i + 1)}
-                    onClick={() =>
-                      change({ points: points.filter((_, j) => j !== i) })
-                    }
-                  >
-                    ×
-                  </button>
+                  {!inspecting && (
+                    <button
+                      aria-label={'Remove waypoint ' + (i + 1)}
+                      onClick={() =>
+                        change({ points: points.filter((_, j) => j !== i) })
+                      }
+                    >
+                      ×
+                    </button>
+                  )}
                 </div>
               ))}
             </>
@@ -259,16 +293,60 @@ export default function Planner({
           </details>
         </aside>
         <div className="chart">
-          <Suspense fallback={<div className="map">Loading map…</div>}>
-            <BayMap
-              notices={feeds.notices}
-              plan={plan}
-              legs={trip.legs}
-              selected={active}
-              add={add}
-              returnToStart={() => change({ round: true, directReturn: true })}
-            />
-          </Suspense>
+          <div className="chart-toolbar">
+            <div role="group" aria-label="Map design">
+              {['Passage', 'Helm', 'Timeline'].map((name, i) => (
+                <button
+                  key={name}
+                  aria-pressed={name === view}
+                  onClick={() => setView(name)}
+                >
+                  {'ABC'[i]} · {name}
+                </button>
+              ))}
+            </div>
+            {count > 0 && (
+              <button
+                className="mode"
+                onClick={() => change({ finished: !inspecting })}
+              >
+                {inspecting ? 'Edit route' : 'Finish route'}
+              </button>
+            )}
+          </div>
+          <div className={'map-stage ' + view + (count ? ' plotted' : '')}>
+            <Suspense fallback={<div className="map">Loading map…</div>}>
+              <BayMap
+                view={view}
+                notices={feeds.notices}
+                plan={plan}
+                legs={trip.legs}
+                selected={active}
+                add={mapClick}
+                inspecting={inspecting}
+                returnToStart={() => {
+                  if (inspecting) mapClick(harbor.position)
+                  else
+                    change({ round: true, directReturn: true, finished: true })
+                }}
+              />
+            </Suspense>
+            {!count && (
+              <div className="map-hint">
+                Tap the map or a harbor to plot your first leg
+              </div>
+            )}
+            {count > 0 && (
+              <LegOverlay
+                view={view}
+                plan={plan}
+                trip={trip}
+                active={active}
+                loading={loading}
+                select={(i) => selectLeg(i, true)}
+              />
+            )}
+          </div>
           {!!points.length && (
             <div className="route-ends">
               <span>Start · {harbor.name}</span>

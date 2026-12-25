@@ -4,14 +4,26 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
-import { hour } from './sailing'
+import { hour, type Point } from './sailing'
 
 vi.mock('./BayMap', () => ({
-  default: ({ returnToStart }: { returnToStart: () => void }) => (
-    <button onClick={returnToStart}>Start pin</button>
+  default: ({
+    returnToStart,
+    add,
+  }: {
+    returnToStart: () => void
+    add: (p: Point) => void
+  }) => (
+    <>
+      <button onClick={returnToStart}>Start pin</button>
+      <button onClick={() => add([-122.465, 37.8105])}>West mark</button>
+      <button onClick={() => add([-122.398, 37.8105])}>East mark</button>
+      <button onClick={() => add([-122.375, 37.849])}>Open water</button>
+    </>
   ),
 }))
 beforeEach(() => {
@@ -62,6 +74,7 @@ it('plans a round trip and remembers a boat and waypoints', async () => {
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Plan a sail' }))
   expect(screen.getByLabelText('Boat')).toHaveValue('Islander 36')
+  fireEvent.click(screen.getByText('Edit route'))
   expect(screen.getByLabelText('Remove waypoint 1')).toBeVisible()
   fireEvent.click(screen.getByText('Clear'))
   expect(screen.queryByLabelText('Remove waypoint 1')).toBeNull()
@@ -120,10 +133,7 @@ it('switches artwork for each harbor and remembers the selected style', async ()
   await screen.findByText('0.6 mi')
   view.unmount()
   render(<App />)
-  expect(screen.getByText('Marina map')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  expect(screen.getByText('Marina map')).toHaveAttribute('aria-pressed', 'true')
   await screen.findByText('0.6 mi')
 })
 
@@ -178,8 +188,35 @@ it('keeps a shared direct return and the saved plan intact on repeated Start cli
     expect(location.hash).toBe('')
     expect(JSON.parse(localStorage.getItem(key)!).directReturn).toBe(false)
     fireEvent.click(screen.getByText('Start pin'))
+    expect(JSON.parse(localStorage.getItem(key)!).directReturn).toBe(false)
+    fireEvent.click(screen.getByText('Edit route'))
+    fireEvent.click(screen.getByText('Start pin'))
     expect(JSON.parse(localStorage.getItem(key)!).directReturn).toBe(true)
   } finally {
     history.replaceState(null, '', location.pathname)
   }
+})
+
+it('shows maneuvers across map designs and inspects a finished one-way route until edited', async () => {
+  render(<App />)
+  fireEvent.click(screen.getByText('Plan a sail'))
+  fireEvent.click(await screen.findByText('West mark'))
+  const overlay = within(screen.getByLabelText('Selected leg briefing'))
+  await overlay.findByText(/true · Tack ~/)
+  fireEvent.click(screen.getByText('East mark'))
+  await overlay.findByText(/true · Gybe ~/)
+  fireEvent.click(screen.getByText('Finish route'))
+  fireEvent.click(screen.getByText('B · Helm'))
+  expect(overlay.getByLabelText('Initial true course')).toBeVisible()
+  fireEvent.click(screen.getByText('West mark'))
+  expect(overlay.getByText(/true · Tack ~/)).toBeVisible()
+  fireEvent.click(screen.getByText('C · Timeline'))
+  expect(screen.getByLabelText('Passage timeline')).toBeVisible()
+  fireEvent.click(screen.getByText('Open water'))
+  expect(screen.getByText('2 waypoints')).toBeVisible()
+  expect(screen.getByLabelText('Select map leg')).toHaveValue('1')
+  fireEvent.click(screen.getByText('Edit route'))
+  fireEvent.click(screen.getByText('Open water'))
+  expect(screen.getByText('3 waypoints')).toBeVisible()
+  await overlay.findByText('Wind from')
 })

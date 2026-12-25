@@ -26,3 +26,15 @@ it('blends winds across north and leaves distant gaps empty', () => {
   expect(windAt(midpoint(a, b), samples)?.north).toBeLessThan(-9)
   expect(windAt([-122.3, 37.97], samples)).toBeUndefined()
 })
+
+it('anchors the field to the selected leg forecast even within the same hour', () => {
+  const position = windSites[0]
+  const weather = {
+    [grid(position)]: [{ time: 0, wind: 10, direction: 270, gust: null }],
+  }
+  const samples = windSamples(weather, 0, {
+    position,
+    wind: { time: 0, wind: 17, direction: 90, gust: 22 },
+  })
+  expect(windAt(position, samples)?.east).toBeCloseTo(-17)
+})

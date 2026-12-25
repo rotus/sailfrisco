@@ -13,9 +13,22 @@ export const windSites: Point[] = [
   [-122.34, 37.88],
 ]
 
-export function windSamples(weather: Record<string, Wind[]>, depart: number) {
-  return windSites.flatMap((position) => {
-    const sample = at(weather[grid(position)] ?? [], depart)
+export function windSamples(
+  weather: Record<string, Wind[]>,
+  depart: number,
+  anchor?: { position: Point; wind: Wind },
+) {
+  const sites = anchor
+    ? [
+        ...windSites.filter((p) => grid(p) !== grid(anchor.position)),
+        anchor.position,
+      ]
+    : windSites
+  return sites.flatMap((position) => {
+    const sample =
+      anchor && position === anchor.position
+        ? anchor.wind
+        : at(weather[grid(position)] ?? [], depart)
     if (sample?.wind == null || sample.direction == null) return []
     // Meteorological bearings describe where wind comes from.
     const radians = (sample.direction * Math.PI) / 180

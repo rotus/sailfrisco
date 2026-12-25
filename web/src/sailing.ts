@@ -137,6 +137,7 @@ export type Plan = {
   points: Point[]
   depart: number
   round: boolean
+  finished?: boolean
   directReturn?: boolean
 }
 export function hullSpeed(plan: Plan) {
@@ -199,6 +200,33 @@ export function route(plan: Plan) {
   if (plan.directReturn) return [...points, points[0]]
   return points.concat(points.slice(0, -1).reverse())
 }
+// Include both the dashed waypoint course and the projected sailing tracks.
+// A second tap on an overlapping track advances to its return leg.
+export function nearestLeg(
+  point: Point,
+  stops: Point[],
+  legs: Leg[],
+  selected: number,
+) {
+  function separation(a: Point, b: Point) {
+    const dx = (b[0] - a[0]) * east
+    const dy = (b[1] - a[1]) * 60
+    const dot = (point[0] - a[0]) * east * dx + (point[1] - a[1]) * 60 * dy
+    const fraction = Math.max(0, Math.min(1, dot / (dx * dx + dy * dy || 1)))
+    return distance(point, [
+      a[0] + fraction * (b[0] - a[0]),
+      a[1] + fraction * (b[1] - a[1]),
+    ])
+  }
+  const gaps = stops.slice(1).map((to, i) => separation(stops[i], to))
+  for (const l of legs) {
+    gaps[l.routeIndex] = Math.min(gaps[l.routeIndex], separation(l.from, l.to))
+  }
+  const best = Math.min(...gaps)
+  const matches = gaps.flatMap((gap, i) => (gap <= best + 0.001 ? [i] : []))
+  return matches[(matches.indexOf(selected) + 1) % matches.length]
+}
+
 export function nearestSite(point: Point) {
   return sites.reduce((a, b) =>
     distance(a.position, point) < distance(b.position, point) ? a : b,

@@ -167,8 +167,8 @@ export default function App() {
           <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">
             USGS The National Map
           </a>
-          . Forecast units converted for sailing. NWS PZZ530 / PZZ531 / PZZ545 /
-          PZZ571 zone outlines.
+          . Forecast units converted for sailing. NWS PZZ530 / PZZ531 / PZZ540 /
+          PZZ545 / PZZ571 zone outlines.
         </div>
       </footer>
     </>

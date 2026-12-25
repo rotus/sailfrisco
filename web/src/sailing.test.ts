@@ -337,3 +337,7 @@ it('routes through the Gate to offshore water and excludes Farallon land', () =>
       .forEach((point, i) => expect(crosses(path[i], point)).toBe(false))
   }
 })
+
+it('covers coastal water northwest of Point Reyes', () => {
+  expect(inBay([-123.075, 38.027])).toBe(true)
+})

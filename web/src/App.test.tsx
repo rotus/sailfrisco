@@ -414,6 +414,7 @@ it('loads a shared offshore route with coastal alerts and GPS waypoints', async 
       ),
     ).toBeVisible()
     expect(screen.getByText(/37.710° N, 122.980° W/)).toBeVisible()
+    expect(fetch).toHaveBeenCalledWith('/api/alerts/PZZ540', expect.anything())
     expect(fetch).toHaveBeenCalledWith('/api/alerts/PZZ545', expect.anything())
     expect(fetch).toHaveBeenCalledWith('/api/alerts/PZZ571', expect.anything())
   } finally {

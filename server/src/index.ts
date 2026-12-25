@@ -262,7 +262,9 @@ feed('current', 360, async (id) => {
   )
 })
 feed('alerts', 5, async (id) => {
-  const zone = z.enum(['PZZ530', 'PZZ531', 'PZZ545', 'PZZ571']).parse(id)
+  const zone = z
+    .enum(['PZZ530', 'PZZ531', 'PZZ540', 'PZZ545', 'PZZ571'])
+    .parse(id)
   const { data } = await api.get('https://api.weather.gov/alerts/active', {
     params: { zone },
   })

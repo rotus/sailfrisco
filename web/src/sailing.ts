@@ -2,7 +2,7 @@ import TinyQueue from 'tinyqueue'
 import bay from './bay.json'
 import pacific from './pacific.json'
 
-// NWS PZZ545 and PZZ571, joined and clipped just beyond the planning area.
+// NWS PZZ540, PZZ545 and PZZ571, joined and clipped just beyond the planning area.
 export const waterPolygons = [...bay, pacific]
 export const planningArea = {
   west: -123.15,

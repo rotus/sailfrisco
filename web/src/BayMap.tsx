@@ -207,7 +207,7 @@ export default function BayMap({
         el.title = 'Return directly to start'
         el.onclick = (event) => {
           event.stopPropagation()
-          if (plan.points.length && !home) returnToStart()
+          if (plan.points.length) returnToStart()
         }
       }
       el.className = 'pin ' + style

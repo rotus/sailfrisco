@@ -21,7 +21,6 @@ import {
   midpoint,
   destinations,
   isHomecoming,
-  stopName,
   harbors,
   route,
   type Plan,
@@ -301,7 +300,9 @@ export default function BayMap({
     for (const { harbor, el, label } of pins) {
       const isStart = harbor === start
       const visits = plan.points.flatMap((p, i) =>
-        distance(p, harbor.position) < 0.01 ? [i + 1] : [],
+        p[0] === harbor.position[0] && p[1] === harbor.position[1]
+          ? [i + 1]
+          : [],
       )
       el.classList.add('harbor-pin')
       el.classList.toggle('start', isStart)
@@ -339,7 +340,14 @@ export default function BayMap({
     if (!map) return
     const markers: Marker[] = []
     points.forEach((point, index) => {
-      if (stopName(point)) return
+      // Nearby marks are still draggable. Only the harbor itself has a fixed pin.
+      if (
+        destinations.some(
+          ({ position }) =>
+            position[0] === point[0] && position[1] === point[1],
+        )
+      )
+        return
       const el = document.createElement('span')
       el.className = inspecting ? 'pin' : 'pin movable'
       el.textContent = String(index + 1)

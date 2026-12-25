@@ -1,0 +1,466 @@
+.stage-select,
+.stage-strip,
+.timeline-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.planning-row {
+  display: grid;
+  gap: 0;
+  padding-inline: 0;
+  grid-template-columns: clamp(252px, 21%, 320px) minmax(0, 1fr) clamp(
+      230px,
+      19%,
+      300px
+    );
+  border-block: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.map-stage {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  container-type: inline-size;
+}
+.map-stage .map {
+  height: 100%;
+  min-height: clamp(500px, 62vh, 800px);
+}
+.map-stage .map.inspecting .maplibregl-canvas {
+  cursor: pointer;
+}
+.map-stage .mapkey {
+  z-index: 2;
+}
+.map-stage .wind-control {
+  max-width: calc(100% - 20px);
+  color: var(--ink);
+}
+.wind-control button {
+  flex-shrink: 0;
+}
+.extent,
+.extent-notice {
+  position: absolute;
+  left: 10px;
+  bottom: 36px;
+  z-index: 3;
+  border-radius: 10px;
+  background: #fffefa;
+  box-shadow: 0 1px 6px #102f3c30;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+.extent-notice {
+  bottom: 86px;
+  right: 12px;
+}
+.course-arrow {
+  color: white;
+  background: #aa431f;
+  border-radius: 50%;
+  pointer-events: none;
+  line-height: 20px;
+  width: 20px;
+  text-align: center;
+}
+.course-arrow span {
+  display: block;
+}
+.pin.active-turn {
+  z-index: 3;
+}
+.course-reading {
+  --needle: #c55222;
+  text-align: center;
+}
+.dial {
+  margin: 4px auto;
+  border-radius: 50%;
+  width: 88px;
+  aspect-ratio: 1;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  position: relative;
+  background:
+    radial-gradient(circle, white 55%, transparent 56%),
+    repeating-conic-gradient(#57727d 0 1.5deg, transparent 1.5deg 30deg),
+    repeating-conic-gradient(#bfd0d2 0 1deg, transparent 1deg 10deg);
+  box-shadow: inset 0 0 0 1px #cedcdd;
+}
+.dial i {
+  position: absolute;
+  inset: -2px;
+}
+.dial i::before {
+  content: '';
+  display: block;
+  margin: auto;
+  width: 12px;
+  height: 14px;
+  background: var(--needle);
+  clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%);
+}
+.dial b {
+  font-size: 21px;
+  line-height: 1.15;
+  color: var(--needle);
+}
+.dial small {
+  font-weight: 700;
+  color: var(--quiet);
+}
+.map .pin.Tack {
+  background: #6544a3;
+}
+.map .pin.Gybe {
+  background: #00658e;
+}
+.map .pin.Turn {
+  background: #815122;
+}
+.map .pin.bend {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+}
+.legs .Tack,
+.stage-course .Tack {
+  color: #6544a3;
+}
+.legs .Gybe,
+.stage-course .Gybe {
+  color: #00658e;
+}
+.no-estimate button {
+  display: block;
+  background: var(--teal);
+  color: white;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 6px auto 0;
+}
+
+.leg-panel,
+.trip-summary {
+  min-width: 0;
+  padding: clamp(14px, 1.4vw, 24px);
+}
+.stage-select {
+  justify-content: space-between;
+  text-align: center;
+  gap: 4px;
+}
+.stage-select button {
+  min-width: 30px;
+  border-radius: 50%;
+  padding: 0;
+  height: 30px;
+  background: #e4f0ed;
+  font-size: 22px;
+  line-height: 1;
+}
+.stage-select span,
+.stage-course span,
+.stage-weather span,
+.leg-metrics dt,
+.trip-summary dt {
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 600;
+}
+.leg-panel strong,
+.stage-course b,
+.stage-course span {
+  display: block;
+}
+.stage-select strong {
+  font-size: 17px;
+  margin-top: 5px;
+}
+.leg-panel.empty strong {
+  margin-top: 24px;
+  color: var(--teal);
+}
+.leg-panel.empty p {
+  padding: 0;
+}
+.instruments {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding-block: 18px;
+}
+.stage-weather {
+  display: grid;
+  gap: 12px;
+  font-size: 12px;
+}
+.stage-weather > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stage-weather strong {
+  font-size: 16px;
+}
+.stage-weather svg {
+  flex-shrink: 0;
+  color: var(--teal);
+  font-size: 21px;
+}
+.current-reading svg {
+  color: #245a91;
+}
+.leg-metrics {
+  margin: 0;
+  border-block: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 8px;
+  padding-block: 16px;
+}
+.leg-metrics dd {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 3px 0 0;
+}
+.leg-metrics .ground-speed dd {
+  color: var(--teal);
+}
+.speed-breakdown {
+  grid-column: 1 / -1;
+  background: #edf6f3;
+  border-radius: 9px;
+  padding: 9px 12px;
+}
+.leg-metrics .speed-breakdown dd {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.stage-course {
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.stage-course strong {
+  font-size: 19px;
+  margin: 6px 0 0;
+}
+.course-summary {
+  color: var(--teal);
+  font-weight: 600;
+}
+.trip-summary {
+  background: #e8f5ef;
+  overflow: auto;
+  max-height: clamp(500px, 62vh, 800px);
+}
+.trip-summary dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 8px;
+  margin: 18px 0;
+}
+.trip-summary dl div:nth-child(-n + 2) {
+  grid-column: 1/-1;
+  border-bottom: 1px solid #c4dcd5;
+  padding-bottom: 16px;
+}
+.trip-summary dd {
+  font-weight: 700;
+  margin: 4px 0 0;
+  font-size: clamp(18px, 1.5vw, 24px);
+  letter-spacing: -0.04em;
+}
+.trip-summary dl div:nth-child(-n + 2) dd:first-of-type {
+  font-size: clamp(34px, 3vw, 48px);
+  line-height: 1.12;
+  color: var(--teal);
+}
+.trip-summary .date {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+.trip-summary details {
+  padding: 12px 0;
+  border-top: 1px solid #c4dcd5;
+  font-size: 14px;
+}
+.trip-summary .compare {
+  flex-direction: column;
+  padding: 8px 0;
+  gap: 8px;
+}
+.trip-summary .compare button {
+  background: white;
+  padding: 10px;
+}
+.trip-summary .compare b {
+  font-size: 16px;
+}
+.trip-summary p {
+  padding: 0;
+}
+.trip-timeline {
+  padding: 16px 4%;
+  border-bottom: 1px solid var(--line);
+}
+.timeline-controls {
+  font-size: 14px;
+  font-weight: 600;
+}
+.timeline-controls input {
+  flex: 1;
+  min-width: 40px;
+}
+.stage-strip {
+  margin-top: 10px;
+  position: relative;
+  overflow-x: auto;
+  gap: 5px;
+}
+.stage-strip button {
+  flex: 1;
+  white-space: nowrap;
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: #edf4f2;
+  font-size: 14px;
+}
+.stage-strip span {
+  display: block;
+  font-size: 12px;
+  opacity: 0.85;
+  margin-bottom: 3px;
+}
+.stage-strip button[aria-pressed='true'] {
+  background: #a9411e;
+  color: white;
+}
+@media (max-width: 930px) {
+  .planning-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .map-stage {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+  .map-stage .map {
+    min-height: 420px;
+  }
+  .leg-panel,
+  .trip-summary {
+    max-height: none;
+  }
+  .trip-summary dl div:nth-child(-n + 2) dd:first-of-type {
+    font-size: 32px;
+  }
+}
+@media (max-width: 560px) {
+  .planning-row {
+    grid-template-columns: 100%;
+  }
+  .map-stage .map {
+    min-height: 395px;
+  }
+  .leg-panel,
+  .trip-summary {
+    padding: 16px;
+  }
+  .stage-weather {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stage-weather > div {
+    display: block;
+  }
+  .instruments {
+    padding-block: 12px;
+  }
+  .leg-metrics {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    padding-block: 10px;
+  }
+  .leg-metrics dt {
+    font-size: 11px;
+  }
+  .leg-metrics dd {
+    font-size: 14px;
+  }
+  .trip-summary dl div:nth-child(-n + 2) {
+    grid-column: auto;
+  }
+  .trip-summary dl div:nth-child(-n + 2) dd:first-of-type {
+    font-size: clamp(23px, 7vw, 32px);
+  }
+  .timeline-controls {
+    font-size: 12px;
+    gap: 6px;
+  }
+}
+
+.flood {
+  color: #1558b6;
+}
+.ebb {
+  color: #872785;
+}
+.tidal-vector[hidden] {
+  display: none;
+}
+.tidal-vector {
+  width: 10px;
+  height: 10px;
+  display: grid;
+  place-items: center;
+  background: currentColor;
+  border: 2px solid white;
+  border-radius: 50%;
+  cursor: help;
+}
+.tidal-vector.slack {
+  color: #546677;
+}
+.tidal-vector span {
+  position: absolute;
+  background: #fffefae8;
+  border-radius: 6px;
+  padding: 1px 4px;
+  font: 700 11px/1.25 system-ui;
+}
+.tidal-vector .flow-line {
+  position: absolute;
+  width: 4px;
+  background: repeating-linear-gradient(
+    to bottom,
+    currentColor 0 6px,
+    transparent 6px 10px
+  );
+  filter: drop-shadow(0 0 1px white);
+  animation: tidal-flow 1s linear infinite;
+}
+.flow-line::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: -5px;
+  border-inline: 7px solid transparent;
+  border-bottom: 10px solid currentColor;
+}
+@keyframes tidal-flow {
+  to {
+    background-position-y: -10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tidal-vector .flow-line {
+    animation: none;
+  }
+}

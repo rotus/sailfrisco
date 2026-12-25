@@ -1,62 +1,88 @@
-@import "tailwindcss";
-@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&display=swap');
-
-html, body, #root { height: 100%; margin: 0; }
-
-@theme {
-  --color-background: var(--color-zinc-900);
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif&display=swap');
+:root {
+  font:
+    16px 'DM Sans',
+    system-ui,
+    sans-serif;
+  color: #102f3c;
+  background: #fffefa;
+  --ink: #102f3c;
+  --teal: #006c72;
+  --line: #dbe6e4;
+  --quiet: #516d74;
 }
-
-.font-handwritten {
-  font-family: 'Caveat', cursive;
-  font-size: 1.1rem;
-  font-weight: 500;
+* {
+  box-sizing: border-box;
 }
-
-@keyframes pop-in {
-  0% {
-    opacity: 0;
-    transform: scale(0.8) translateY(-10px);
-  }
-  50% {
-    transform: scale(1.05) translateY(0);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
+body,
+h1,
+h2,
+h3,
+p {
+  margin: 0;
 }
-
-.animate-pop-in {
-  animation: pop-in 0.5s ease-out forwards;
+a,
+button {
+  color: var(--teal);
 }
-
-@keyframes balloon-pop {
-  0% {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-  30% {
-    transform: scale(1.2) translateY(-5px);
-  }
-  50% {
-    transform: scale(1.3) translateY(-10px) rotate(5deg);
-    opacity: 0.9;
-  }
-  70% {
-    transform: scale(0.8) translateY(10px) rotate(-5deg);
-    opacity: 0.6;
-  }
-  85% {
-    transform: scale(0.3) translateY(20px) rotate(10deg);
-    opacity: 0.3;
-  }
-  100% {
-    transform: scale(0) translateY(30px) rotate(15deg);
-    opacity: 0;
-  }
+button,
+input,
+select {
+  font: inherit;
+  cursor: pointer;
+  accent-color: var(--teal);
 }
-
-.animate-balloon-pop {
-  animation: balloon-pop 0.5s ease-in forwards;
+button,
+select {
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+  padding: 8px 0;
+}
+select {
+  color: inherit;
+  max-width: 100%;
+}
+option {
+  color: var(--ink);
+  background: white;
+  font: 16px system-ui;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.58;
+}
+button:hover:enabled {
+  color: #b74724;
+}
+h1,
+h2 {
+  font:
+    400 52px/1.1 'Instrument Serif',
+    Georgia,
+    serif;
+}
+h2 {
+  font-size: 36px;
+}
+h3 {
+  font-size: 16px;
+}
+p {
+  line-height: 1.55;
+  margin: 14px 0;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+small {
+  display: block;
+  color: var(--quiet);
+  font-weight: 400;
+  margin-top: 4px;
+}
+input {
+  min-width: 0;
+  vertical-align: middle;
 }

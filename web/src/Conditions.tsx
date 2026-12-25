@@ -250,10 +250,12 @@ export function Conditions({
   change,
   feeds,
   open,
+  children,
 }: {
   plan: Plan
   change: (update: Partial<Plan>) => void
   feeds: Feeds
+  children: React.ReactNode
   open: () => void
 }) {
   const { now, forecast, conditions: w, observed, updated } = feeds
@@ -310,6 +312,7 @@ export function Conditions({
         </div>
       </section>
       <div className="wrap">
+        <div className="conditions-alerts">{children}</div>
         <div className="stats">
           {stats.map(([label, value, unit]) => (
             <div key={label}>

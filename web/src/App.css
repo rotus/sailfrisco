@@ -61,6 +61,15 @@ nav span {
 .warning + .warning {
   border-top: 1px solid #eed7b1;
 }
+.conditions-alerts .warning {
+  margin-top: 16px;
+  border-left: 3px solid #cc7128;
+  border-radius: 4px;
+  padding: 12px 16px;
+}
+.passage .row {
+  flex-wrap: wrap;
+}
 .hero {
   background:
     linear-gradient(

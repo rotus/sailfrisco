@@ -220,6 +220,7 @@ export function courses(a: Point, b: Point, wind: number) {
   return { turn, paths }
 }
 export type Leg = {
+  routeIndex: number
   from: Point
   to: Point
   start: number
@@ -243,6 +244,7 @@ export function sail(
   let sailingTime = 0
   let peakGust: number | null = 0
   let error = ''
+  let failedLeg: number | null = null
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1],
       b = points[i]
@@ -251,6 +253,7 @@ export function sail(
     const forecast = weather[grid(mid)] ?? []
     const wind = at(forecast, time)
     if (wind?.direction == null || wind.wind == null) {
+      failedLeg = i - 1
       error = 'Wind forecast unavailable for this leg or date.'
       break
     }
@@ -278,6 +281,8 @@ export function sail(
         Math.min(hullSpeed(plan) * 0.88, wind.wind * 0.52) *
         (angle < 60 ? 0.75 : angle > 135 ? 0.83 : 1)
       if (throughWater < 0.5 || throughWater + projected < 0.5) {
+        failedLeg = i - 1
+        if (j > 1) legs.pop()
         error = 'Too little progress under sail. Try another departure.'
         break
       }
@@ -292,6 +297,7 @@ export function sail(
       }
       sailingTime += end - time
       legs.push({
+        routeIndex: i - 1,
         from,
         to,
         start: time,
@@ -309,12 +315,13 @@ export function sail(
     if (error) break
   }
   if (plan.round && legs.length) time += harbors[plan.harbor].exit * 60000
-  if (legs.some((l) => l.land))
+  if (!error && legs.some((l) => l.land))
     error = 'Route crosses the approximate shoreline.'
-  if (legs.length && time - plan.depart > 24 * hour)
+  if (!error && legs.length && time - plan.depart > 24 * hour)
     error = 'Passage exceeds the 24-hour planning window.'
   return {
     legs,
+    failedLeg,
     sailingTime,
     peakGust: legs.length ? peakGust : null,
     error,

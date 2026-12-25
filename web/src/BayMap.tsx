@@ -111,9 +111,9 @@ export default function BayMap({ notices, plan, legs, selected, add }: Props) {
               source: 'legs',
               filter: ['==', 'type', 'direct'],
               paint: {
-                'line-color': '#506c77',
+                'line-color': ['case', ['get', 'active'], '#dc6317', '#506c77'],
                 'line-dasharray': [3, 3],
-                'line-width': 2,
+                'line-width': ['case', ['get', 'active'], 5, 2],
               },
             },
             {
@@ -194,13 +194,19 @@ export default function BayMap({ notices, plan, legs, selected, add }: Props) {
       if (l.turn) pin(l.to, l.turn, 'turn')
     })
     const source = map.getSource<GeoJSONSource>('legs')
+    const points = route(plan)
     const paths = [
-      { type: 'direct', points: route(plan), land: false, active: false },
-      ...legs.map((l, i) => ({
+      ...points.slice(1).map((to, i) => ({
+        type: 'direct',
+        points: [points[i], to],
+        land: false,
+        active: selected === i && !legs.some((l) => l.routeIndex === i),
+      })),
+      ...legs.map((l) => ({
         type: 'sail',
         points: [l.from, l.to],
         land: l.land,
-        active: i === selected,
+        active: l.routeIndex === selected,
       })),
     ]
     source?.setData({

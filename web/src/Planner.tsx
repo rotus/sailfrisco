@@ -1,4 +1,4 @@
-import { useState, useMemo, lazy, Suspense } from 'react'
+import { useState, useRef, useMemo, lazy, Suspense } from 'react'
 import {
   boats,
   day,
@@ -10,6 +10,7 @@ import {
   harbors,
   hour,
   hullSpeed,
+  route,
   sail,
   type Plan,
   type Point,
@@ -43,8 +44,19 @@ export default function Planner({
     ],
     [plan, weather, currents, depart],
   )
-  const active = Math.min(selected, trip.legs.length - 1)
-  const leg = trip.legs[active]
+  const stops = route(plan)
+  const count = stops.length - 1
+  const active = Math.min(selected, count - 1)
+  const cards = useRef<HTMLDivElement>(null)
+  function selectLeg(index: number) {
+    setSelected(index)
+    cards.current?.children[index]?.scrollIntoView?.({
+      block: 'nearest',
+      inline: 'nearest',
+    })
+  }
+  const segments = trip.legs.filter((l) => l.routeIndex === active)
+  const next = trip.legs.find((l) => l.routeIndex === active + 1)
   const harbor = harbors[plan.harbor]
   function add(p: Point) {
     if (
@@ -153,7 +165,14 @@ export default function Planner({
                 <h3>
                   {points.length} waypoint{points.length !== 1 ? 's' : ''}
                 </h3>
-                <button onClick={() => change({ points: [] })}>Clear</button>
+                <button
+                  onClick={() => {
+                    setSelected(0)
+                    change({ points: [] })
+                  }}
+                >
+                  Clear
+                </button>
               </div>
               {points.map((p, i) => (
                 <div key={i} className="row point">
@@ -291,64 +310,99 @@ export default function Planner({
           </details>
         ))}
       </details>
-      {leg && (
+      {count > 0 && (
         <section className="wrap passage">
           <div className="row">
             <h2>Along your route</h2>
             <label>
-              Leg {active + 1} of {trip.legs.length}{' '}
+              Leg {active + 1} of {count}{' '}
               <input
                 aria-label="Explore sailing legs"
                 type="range"
                 min={0}
-                max={trip.legs.length - 1}
+                max={count - 1}
                 value={active}
-                onChange={(e) => setSelected(+e.target.value)}
+                onChange={(e) => selectLeg(+e.target.value)}
               />
             </label>
           </div>
-          <div className="legs">
-            {trip.legs.map((l, i) => (
-              <button
-                key={i}
-                aria-pressed={i === active}
-                onClick={() => setSelected(i)}
-              >
-                <strong>
-                  {clock(l.start)} · {Math.round(l.heading) % 360}° true
-                </strong>
-                <b>
-                  {l.turn ?? 'Waypoint'} ~ {clock(l.end)}
-                </b>
-                <span>
-                  {l.nm.toFixed(1)} nm · {compass(l.wind.direction)}{' '}
-                  {number(l.wind.wind)} kt
-                </span>
-                <span>
-                  {l.current
-                    ? l.site +
-                      ' (' +
-                      l.current.depth +
-                      ' ft) · ' +
-                      flow(l.current) +
-                      ' kt'
-                    : 'Current unavailable'}
-                  {l.current?.direction == null ? ' · Wind only' : ''}
-                </span>
-              </button>
-            ))}
+          {trip.failedLeg !== null && (
+            <p role="status">
+              Estimates stop at leg {trip.failedLeg + 1}.{' '}
+              {loading ? 'Checking forecasts…' : trip.error}
+            </p>
+          )}
+          <div className="legs" ref={cards}>
+            {stops.slice(1).map((to, i) => {
+              const destination = i < points.length ? i + 1 : count - i - 1
+              const courses = trip.legs.filter((l) => l.routeIndex === i)
+              const last = courses.at(-1)
+              const direct = distance(stops[i], to)
+              return (
+                <button
+                  key={i}
+                  aria-pressed={i === active}
+                  onClick={() => selectLeg(i)}
+                >
+                  <strong>
+                    Leg {i + 1} ·{' '}
+                    {destination
+                      ? 'Waypoint ' + destination
+                      : 'Return to harbor'}
+                  </strong>
+                  {last ? (
+                    <>
+                      <b>Arrive ~ {clock(last.end)}</b>
+                      {courses.map((l, j) => (
+                        <span key={j}>
+                          {clock(l.start)} · {Math.round(l.heading) % 360}° true
+                          · {l.nm.toFixed(1)} nm
+                          <br />
+                          {compass(l.wind.direction)} {number(l.wind.wind)} kt ·{' '}
+                          {l.current
+                            ? l.site +
+                              ' (' +
+                              l.current.depth +
+                              ' ft) · ' +
+                              flow(l.current) +
+                              ' kt'
+                            : 'Current unavailable'}
+                          {l.current?.direction == null ? ' · Wind only' : ''}
+                          {l.turn && (
+                            <b>
+                              {l.turn} ~ {clock(l.end)}
+                            </b>
+                          )}
+                        </span>
+                      ))}
+                    </>
+                  ) : (
+                    <span>
+                      {direct.toFixed(1)} nm direct ·{' '}
+                      {direct < 0.01
+                        ? 'Same location'
+                        : loading
+                          ? 'Checking forecast…'
+                          : 'No estimate'}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
           </div>
-          <p>
-            {leg.turn === 'Tack'
-              ? 'Suggested tack to clear the upwind no-go angle.'
-              : leg.turn === 'Gybe'
-                ? 'Suggested gybe to connect two broad reaches.'
-                : 'Direct sailing angle.'}{' '}
-            {trip.legs[active + 1] &&
-              'Next course ' +
-                (Math.round(trip.legs[active + 1].heading) % 360) +
-                '° true.'}
-          </p>
+          {segments.length > 0 && (
+            <p>
+              {segments[0].turn === 'Tack'
+                ? 'Suggested tack to clear the upwind no-go angle.'
+                : segments[0].turn === 'Gybe'
+                  ? 'Suggested gybe to connect two broad reaches.'
+                  : 'Direct sailing angle.'}{' '}
+              {(segments[1] ?? next) &&
+                'Next course ' +
+                  (Math.round((segments[1] ?? next).heading) % 360) +
+                  '° true.'}
+            </p>
+          )}
         </section>
       )}
     </>

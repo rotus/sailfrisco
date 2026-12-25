@@ -73,22 +73,8 @@ export default function App() {
       setSaved(false)
     }
   }
-  return (
+  const warnings = (
     <>
-      <header>
-        <nav className="wrap">
-          <strong>
-            <MdSailing /> SailFrisco
-          </strong>
-          <button aria-pressed={!planning} onClick={() => setPlanning(false)}>
-            Bay conditions
-          </button>
-          <button aria-pressed={planning} onClick={() => setPlanning(true)}>
-            Plan a sail
-          </button>
-          <span>San Francisco Bay · Pacific time</span>
-        </nav>
-      </header>
       {feeds.alerts.length > 0 && (
         <details className="warning">
           <summary>
@@ -116,7 +102,26 @@ export default function App() {
           Storage unavailable. Copy a route link before leaving.
         </div>
       )}
+    </>
+  )
+  return (
+    <>
+      <header>
+        <nav className="wrap">
+          <strong>
+            <MdSailing /> SailFrisco
+          </strong>
+          <button aria-pressed={!planning} onClick={() => setPlanning(false)}>
+            Bay conditions
+          </button>
+          <button aria-pressed={planning} onClick={() => setPlanning(true)}>
+            Plan a sail
+          </button>
+          <span>San Francisco Bay · Pacific time</span>
+        </nav>
+      </header>
       <main>
+        {planning && warnings}
         {planning ? (
           <Planner plan={plan} change={change} feeds={feeds} />
         ) : (
@@ -125,7 +130,9 @@ export default function App() {
             change={change}
             feeds={feeds}
             open={() => setPlanning(true)}
-          />
+          >
+            {warnings}
+          </Conditions>
         )}
         <Timeline key={plan.harbor} plan={plan} change={change} feeds={feeds} />
       </main>

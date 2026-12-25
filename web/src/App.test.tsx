@@ -63,3 +63,38 @@ it('plans a round trip and remembers a boat and waypoints', async () => {
   expect(screen.queryByLabelText('Remove waypoint 1')).toBeNull()
   await screen.findByText(/Unavailable or stale/)
 })
+
+it('keeps all waypoint legs selectable without forecasts and reveals the selected card', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ ok: false })),
+  )
+  localStorage.setItem(
+    'sailfrisco.plan.v1',
+    JSON.stringify({
+      points: Array.from({ length: 10 }, (_, i) => [
+        -122.44,
+        37.814 + i * 0.002,
+      ]),
+      harbor: 0,
+      length: 30,
+      model: '',
+      round: false,
+    }),
+  )
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Plan a sail' }))
+  await screen.findByText(/Estimates stop at leg 1.*Wind forecast/)
+  const slider = screen.getByLabelText('Explore sailing legs')
+  const last = screen.getByText('Leg 10 · Waypoint 10').closest('button')!
+  last.scrollIntoView = vi.fn()
+  fireEvent.change(slider, { target: { value: '9' } })
+  expect(last).toHaveAttribute('aria-pressed', 'true')
+  expect(last.scrollIntoView).toHaveBeenCalledWith({
+    inline: 'nearest',
+    block: 'nearest',
+  })
+  fireEvent.click(screen.getByRole('checkbox'))
+  expect(slider).toHaveAttribute('max', '19')
+  expect(screen.getByText('Leg 20 · Return to harbor')).toBeVisible()
+})

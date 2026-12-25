@@ -1,5 +1,17 @@
 import { useState } from 'react'
 import {
+  FiSun,
+  FiCloud,
+  FiCloudRain,
+  FiCloudSnow,
+  FiCloudLightning,
+  FiThermometer,
+  FiEye,
+  FiDroplet,
+  FiActivity,
+  FiSunset,
+} from 'react-icons/fi'
+import {
   at,
   number,
   flow,
@@ -33,6 +45,64 @@ const sky = (code: number | null) =>
                   : code < 95
                     ? 'Showers'
                     : 'Thunderstorms'
+export function WindOutlook({ feeds }: { feeds: Feeds }) {
+  const hours = Array.from({ length: 7 }, (_, i) =>
+    at(feeds.forecast, feeds.now + i * hour),
+  )
+  const max = Math.max(20, ...hours.map((w) => w?.gust ?? w?.wind ?? 0))
+  return (
+    <div className="outlook">
+      <div>
+        Harbor wind · 6h
+        <b>
+          {number(hours[0]?.wind)} → {number(hours[6]?.wind)} kt
+        </b>
+      </div>
+      <div className="wind-bars">
+        {hours.map((w, i) => (
+          <i
+            key={i}
+            title={
+              w
+                ? clock(w.time) +
+                  ' · ' +
+                  number(w.wind) +
+                  ' kt, gusts ' +
+                  number(w.gust) +
+                  ' kt'
+                : 'Unavailable'
+            }
+          >
+            <em style={{ height: (100 * (w?.gust ?? 0)) / max + '%' }} />
+            <em style={{ height: (100 * (w?.wind ?? 0)) / max + '%' }} />
+          </i>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function HarborScene({ src }: { src: string }) {
+  const [previous, setPrevious] = useState('')
+  return (
+    <div
+      className="scene"
+      aria-hidden="true"
+      style={{
+        backgroundImage: previous ? 'url(' + previous + ')' : undefined,
+      }}
+    >
+      <img
+        key={src}
+        src={src}
+        alt=""
+        onLoad={(e) => e.currentTarget.classList.add('ready')}
+        onAnimationEnd={() => setPrevious(src)}
+      />
+    </div>
+  )
+}
+
 export function Harbor({
   plan,
   change,
@@ -279,6 +349,18 @@ export function Conditions({
     .filter((h) => h.time > now && h.time <= now + 6 * hour && h.gust != null)
     .sort((a, b) => b.gust! - a.gust!)[0]
   const tide = feeds.tides.find((t) => t.time > now)
+  const code = w?.code ?? 0
+  const SkyIcon =
+    code === 0
+      ? FiSun
+      : code <= 48
+        ? FiCloud
+        : code >= 95
+          ? FiCloudLightning
+          : code >= 71 && code <= 77
+            ? FiCloudSnow
+            : FiCloudRain
+  const icons = [SkyIcon, FiThermometer, FiEye, FiDroplet, FiActivity, FiSunset]
   const stats = [
     ['Sky', sky(w?.code ?? null)],
     ['Air temperature', number(w?.temp) + '°F'],
@@ -289,14 +371,8 @@ export function Conditions({
   ]
   return (
     <>
-      <section
-        className="hero"
-        style={
-          {
-            '--scene': 'url(/harbors/' + image + '-' + art + '.webp)',
-          } as React.CSSProperties
-        }
-      >
+      <section className="hero">
+        <HarborScene src={'/harbors/' + image + '-' + art + '.webp'} />
         <div className="wrap">
           <strong className="eyebrow">
             {day(now)} · {clock(now)} Pacific
@@ -357,14 +433,18 @@ export function Conditions({
       <div className="wrap">
         <div className="conditions-alerts">{children}</div>
         <div className="stats">
-          {stats.map(([label, value, unit]) => (
-            <div key={label}>
-              {label}
-              <b>
-                {value} {unit}
-              </b>
-            </div>
-          ))}
+          {stats.map(([label, value, unit], i) => {
+            const Icon = icons[i]
+            return (
+              <div key={label}>
+                <Icon aria-hidden="true" />
+                {label}
+                <b>
+                  {value} {unit}
+                </b>
+              </div>
+            )
+          })}
         </div>
         <div className="observation">
           <strong>San Francisco station · NOAA</strong>{' '}

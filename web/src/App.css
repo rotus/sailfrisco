@@ -32,9 +32,8 @@ nav strong {
   letter-spacing: -1px;
   margin-right: 6vw;
 }
-nav svg {
-  font-size: 37px;
-  color: #b8ebe4;
+nav strong img {
+  width: 50px;
 }
 nav button {
   color: #c1d7dc;
@@ -46,7 +45,7 @@ nav button:hover:enabled {
   color: white;
   border-color: #99e0ce;
 }
-nav span {
+nav .outlook {
   margin-left: auto;
   font-size: 14px;
   color: #c1d7dc;
@@ -70,19 +69,114 @@ nav span {
 .passage .row {
   flex-wrap: wrap;
 }
+.outlook {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: 13px;
+}
+.outlook b {
+  display: block;
+  color: white;
+  font-size: 18px;
+}
+.wind-bars {
+  display: flex;
+  gap: 5px;
+}
+.wind-bars i {
+  position: relative;
+  width: 7px;
+  height: 35px;
+  background: #ffffff12;
+  border-radius: 4px;
+}
+.wind-bars em {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  background: #f7b47e;
+  border-radius: 4px;
+}
+.wind-bars em:last-child {
+  background: #8fe2d1;
+}
 .hero {
-  background:
-    linear-gradient(
-      90deg,
-      #102f3c 15%,
-      #102f3cf2 30%,
-      #102f3c99 51%,
-      transparent 76%
-    ),
-    var(--scene) 68% 50% / cover no-repeat,
-    var(--ink);
+  position: relative;
+  isolation: isolate;
+  background: var(--ink);
   color: white;
   padding: 42px 0;
+}
+.scene,
+.scene img,
+.scene::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scene {
+  z-index: -1;
+  background: 68% center/cover no-repeat;
+}
+.scene img {
+  object-fit: cover;
+  object-position: 68% center;
+  opacity: 0;
+}
+@keyframes harbor-fade {
+  to {
+    opacity: 1;
+  }
+}
+.scene img.ready {
+  animation: harbor-fade 600ms ease forwards;
+}
+.scene::after {
+  content: '';
+  background: linear-gradient(
+    90deg,
+    #102f3c 15%,
+    #102f3cf2 30%,
+    #102f3c99 51%,
+    transparent 76%
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene img.ready {
+    animation-duration: 1ms;
+  }
+}
+.hero .sub + p {
+  min-height: 3.1em;
+}
+.stats > div {
+  padding: 0 12px;
+  border-left: 1px solid var(--line);
+  font-size: 14px;
+}
+.stats svg {
+  display: block;
+  font-size: 38px;
+  margin-bottom: 10px;
+  background: #e1f3ef;
+  color: #006c72;
+  border-radius: 12px;
+  padding: 8px;
+}
+.stats > div:nth-child(1) svg,
+.stats > div:nth-child(6) svg {
+  background: #fff0cf;
+  color: #ad6010;
+}
+.stats > div:nth-child(2) svg {
+  background: #ffe6dc;
+  color: #b44825;
+}
+.stats > div:nth-child(4) svg {
+  background: #e0eefb;
+  color: #246496;
 }
 .eyebrow {
   text-transform: uppercase;
@@ -544,7 +638,11 @@ output {
   flex: 1;
 }
 .legs button {
-  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  min-width: 265px;
+  max-height: 380px;
+  overflow-y: auto;
 }
 .compare span,
 .legs span {
@@ -555,17 +653,11 @@ output {
   font-weight: 400;
 }
 @media (max-width: 950px) {
-  nav span {
+  nav .outlook {
     display: none;
   }
   .stats {
     grid-template-columns: repeat(3, 1fr);
-  }
-  .hero {
-    background-size: cover, cover;
-    background-position:
-      center,
-      65% 50%;
   }
   .compare {
     gap: 6px;
@@ -591,8 +683,8 @@ output {
     margin: 0;
     gap: 4px;
   }
-  nav svg {
-    font-size: 25px;
+  nav strong img {
+    width: 32px;
   }
   nav button {
     height: 62px;
@@ -610,15 +702,23 @@ output {
   }
   .hero {
     padding: 20px 0 0;
-    background: var(--ink);
+    display: flex;
+    flex-direction: column;
   }
-  .hero::after {
-    content: '';
-    display: block;
+  .hero .wrap {
+    width: 100%;
+  }
+  .scene {
+    position: relative;
+    order: 2;
     height: clamp(220px, 52vw, 310px);
-    background:
-      linear-gradient(var(--ink), transparent 22%),
-      var(--scene) 74% center / cover no-repeat;
+    background-position: 74% center;
+  }
+  .scene img {
+    object-position: 74% center;
+  }
+  .scene::after {
+    background: linear-gradient(var(--ink), transparent 22%);
   }
   .hero h1 {
     font-size: clamp(36px, 10vw, 56px);
@@ -662,8 +762,11 @@ output {
   }
 }
 @media (max-width: 390px) {
-  nav svg {
-    display: none;
+  nav strong img {
+    width: 24px;
+  }
+  nav strong {
+    font-size: 16px;
   }
   nav {
     gap: 6px;

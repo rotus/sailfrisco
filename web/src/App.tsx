@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { MdSailing } from 'react-icons/md'
 import { boats, harbors, hour, type Plan } from './sailing'
 import { useFeeds } from './feeds'
-import { Conditions, Timeline } from './Conditions'
+import { Conditions, Timeline, WindOutlook } from './Conditions'
 import Planner from './Planner'
 import './App.css'
 
@@ -123,7 +122,7 @@ export default function App() {
       <header>
         <nav className="wrap">
           <strong>
-            <MdSailing /> SailFrisco
+            <img src="/sailfrisco.png" alt="" /> SailFrisco
           </strong>
           <button aria-pressed={!planning} onClick={() => setPlanning(false)}>
             Bay conditions
@@ -131,7 +130,7 @@ export default function App() {
           <button aria-pressed={planning} onClick={() => setPlanning(true)}>
             Plan a sail
           </button>
-          <span>San Francisco Bay · Pacific time</span>
+          <WindOutlook feeds={feeds} />
         </nav>
       </header>
       <main>

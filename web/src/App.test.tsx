@@ -104,22 +104,23 @@ it('keeps all waypoint legs selectable without forecasts and reveals the selecte
 })
 
 it('switches artwork for each harbor and remembers the selected style', async () => {
+  localStorage.setItem('sailfrisco.art', 'print')
   const view = render(<App />)
   const scene = () =>
     view.container
       .querySelector<HTMLElement>('.hero')!
       .style.getPropertyValue('--scene')
   expect(scene()).toContain('sf-sail.webp')
-  fireEvent.click(screen.getByText('B · California prints'))
-  expect(scene()).toContain('sf-print.webp')
+  fireEvent.click(screen.getByText('B · Marina map'))
+  expect(scene()).toContain('sf-topo.webp')
   fireEvent.change(screen.getByLabelText('Departure harbor'), {
     target: { value: '3' },
   })
-  expect(scene()).toContain('alameda-print.webp')
+  expect(scene()).toContain('alameda-topo.webp')
   await screen.findByText('0.6 mi')
   view.unmount()
   render(<App />)
-  expect(screen.getByText('B · California prints')).toHaveAttribute(
+  expect(screen.getByText('B · Marina map')).toHaveAttribute(
     'aria-pressed',
     'true',
   )

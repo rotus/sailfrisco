@@ -260,9 +260,7 @@ export function Conditions({
 }) {
   const [art, setArt] = useState(() => {
     try {
-      return localStorage.getItem('sailfrisco.art') === 'print'
-        ? 'print'
-        : 'sail'
+      return localStorage.getItem('sailfrisco.art') === 'topo' ? 'topo' : 'sail'
     } catch {
       return 'sail'
     }
@@ -347,10 +345,10 @@ export function Conditions({
                 A · Under sail
               </button>
               <button
-                aria-pressed={art === 'print'}
-                onClick={() => chooseArt('print')}
+                aria-pressed={art === 'topo'}
+                onClick={() => chooseArt('topo')}
               >
-                B · California prints
+                B · Marina map
               </button>
             </div>
           </div>

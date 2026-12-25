@@ -79,7 +79,7 @@ nav span {
       #102f3c99 51%,
       transparent 76%
     ),
-    var(--scene) 60% 62% / cover no-repeat,
+    var(--scene) 68% 50% / cover no-repeat,
     var(--ink);
   color: white;
   padding: 42px 0;
@@ -516,9 +516,16 @@ output {
     min-height: 380px;
   }
   .hero {
-    padding: 36px 0;
-    background-image:
-      linear-gradient(90deg, #102f3cee, #102f3c75), var(--scene);
+    padding: 20px 0 0;
+    background: var(--ink);
+  }
+  .hero::after {
+    content: '';
+    display: block;
+    height: clamp(220px, 52vw, 310px);
+    background:
+      linear-gradient(var(--ink), transparent 22%),
+      var(--scene) 74% center / cover no-repeat;
   }
   .hero h1 {
     font-size: clamp(36px, 10vw, 56px);

@@ -164,8 +164,12 @@ export default function App() {
             <a href="https://www.weather.gov/mtr/">NWS Bay Area</a>
             <a href="https://open-meteo.com/">Weather by Open-Meteo</a>
           </div>
-          Bay image is illustrative. Forecast units converted for sailing. NWS
-          PZZ530 / PZZ531 zone outlines.
+          Under sail scenes are illustrative. Marina maps adapted from{' '}
+          <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">
+            USGS The National Map
+          </a>
+          . Forecast units converted for sailing. NWS PZZ530 / PZZ531 zone
+          outlines.
         </div>
       </footer>
     </>

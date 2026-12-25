@@ -42,8 +42,8 @@ export function useFeeds(plan: Plan, planning: boolean) {
   ]
   const hasLevels = ['9414290', '9414750', '9414816'].includes(harbor.station)
   const zones = ['PZZ530', 'PZZ531']
-  if (planning && points.some(([lng]) => lng < -122.51))
-    zones.push('PZZ545', 'PZZ571')
+  // Detours can enter coastal waters even when the waypoints stay in the Bay.
+  if (planning) zones.push('PZZ545', 'PZZ571')
   const paths = [
     ...(hasLevels ? ['levels/' + harbor.station] : []),
     ...(planning ? ['notices/bay'] : []),

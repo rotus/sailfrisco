@@ -6,6 +6,7 @@ import {
   number,
   clock,
   compass,
+  compareSpeeds,
   distance,
   harbors,
   isHomecoming,
@@ -50,8 +51,8 @@ export default function Planner({
   const { points, depart } = plan
   const [trip, later] = useMemo(
     () => [
-      sail(plan, weather, currents),
-      sail({ ...plan, depart: depart + hour }, weather, currents),
+      compareSpeeds(plan, weather, currents),
+      compareSpeeds({ ...plan, depart: depart + hour }, weather, currents),
     ],
     [plan, weather, currents, depart],
   )
@@ -303,14 +304,14 @@ export default function Planner({
               Hull speed {hullSpeed(plan).toFixed(1)} kt from{' '}
               {plan.model ? 'published waterline' : '85% of length'}. Allow{' '}
               {harbor.exit} min per harbor exit or return, 1 min per turn and no
-              stopovers. Arrival windows show 15% faster or slower sailing with
-              the same course. The planner holds the starting wind direction for
-              each waypoint leg, updates midpoint wind speed hourly and local
-              current every 30 minutes, and uses 45° tacks and 150° broad
-              reaches. The planner tries shorter boards and detours around
-              mapped land. It checks approximate shorelines only. Currents are
-              projected along course only within 2 nm of a station with
-              direction data. No clearance checks.
+              stopovers. Arrival windows include departures simulated at 15%
+              faster and slower speeds through water. The planner holds the
+              starting wind direction for each waypoint leg, updates midpoint
+              wind speed hourly and local current every 30 minutes, and uses 45°
+              tacks and 150° broad reaches. The planner tries shorter boards and
+              detours around mapped land. It checks approximate shorelines only.
+              Currents are projected along course only within 2 nm of a station
+              with direction data. No clearance checks.
             </p>
           </details>
         </aside>
@@ -417,22 +418,20 @@ export default function Planner({
                     </strong>
                     <b>
                       {plan.round ? 'Back' : 'Arrive'} ~{' '}
-                      {result.arrival
-                        ? eta(
-                            result.arrival -
-                              result.sailingTime * (1 - 1 / 1.15),
-                            depart,
-                          ) +
+                      {result.range
+                        ? eta(result.range.earliest, depart) +
                           ' – ' +
-                          eta(
-                            result.arrival +
-                              result.sailingTime * (1 / 0.85 - 1),
-                            depart,
-                          )
-                        : '—'}
+                          eta(result.range.latest, depart)
+                        : eta(result.arrival, depart)}
                     </b>
                     {result.arrival ? (
                       <span>
+                        {!result.range && (
+                          <>
+                            Base ETA only · speed range unavailable
+                            <br />
+                          </>
+                        )}
                         {result.nm.toFixed(1)} nm ·{' '}
                         {Math.round(
                           (result.arrival - depart - index * hour) / 60000,

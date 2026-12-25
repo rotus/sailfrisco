@@ -504,6 +504,7 @@ function boardTime(
   forecast: Weather[],
   currents: Current[],
   deadline: number,
+  speedFactor: number,
 ) {
   const angle = Math.abs(((heading - windFrom + 540) % 360) - 180)
   const efficiency = angle < 60 ? 0.75 : angle > 135 ? 0.83 : 1
@@ -522,7 +523,8 @@ function boardTime(
         ? 0
         : Math.abs(current.speed) *
           Math.cos((heading - current.direction) * rad)
-    const throughWater = Math.min(speedLimit, wind * 0.52) * efficiency
+    const throughWater =
+      Math.min(speedLimit, wind * 0.52) * efficiency * speedFactor
     const overGround = throughWater + projected
     if (throughWater <= 0 || overGround <= 0) {
       const reason =
@@ -556,11 +558,11 @@ export function sail(
   plan: Plan,
   weather: Record<string, Weather[]>,
   currents: Record<string, Current[]>,
+  speedFactor = 1,
 ) {
   const points = route(plan)
   const legs: Leg[] = []
   let time = plan.depart + harbors[plan.harbor].exit * 60000
-  let sailingTime = 0
   let peakGust: number | null = 0
   let error = ''
   let landCrossing = false
@@ -607,6 +609,7 @@ export function sail(
         forecast,
         localCurrents,
         plan.depart + 24 * hour,
+        speedFactor,
       )
       if (result.error != null) {
         failedLeg = i - 1
@@ -624,7 +627,6 @@ export function sail(
         const gust = at(forecast, t)?.gust
         peakGust = gust == null ? null : Math.max(peakGust, gust)
       }
-      sailingTime += end - time
       const turn =
         j + 1 < path.length
           ? maneuver(from, to, path[j + 1], wind.direction)
@@ -655,13 +657,32 @@ export function sail(
     failedLeg,
     blocked,
     landCrossing,
-    sailingTime,
     peakGust: legs.length ? peakGust : null,
     error,
     arrival: !error && legs.length ? time : null,
     nm: legs.reduce((sum, l) => sum + l.nm, 0),
   }
 }
+export function compareSpeeds(
+  plan: Plan,
+  weather: Record<string, Weather[]>,
+  currents: Record<string, Current[]>,
+) {
+  const trip = sail(plan, weather, currents)
+  if (trip.arrival == null) return { ...trip, range: null }
+  const faster = sail(plan, weather, currents, 1.15).arrival
+  const slower = sail(plan, weather, currents, 0.85).arrival
+  // A different current or sailing path can change the order of arrivals.
+  const range =
+    faster == null || slower == null
+      ? null
+      : {
+          earliest: Math.min(faster, trip.arrival, slower),
+          latest: Math.max(faster, trip.arrival, slower),
+        }
+  return { ...trip, range }
+}
+
 export const number = (n?: number | null) => (n == null ? '—' : Math.round(n))
 export const flow = (p?: Current) =>
   !p

@@ -3,6 +3,7 @@ import {
   at,
   boats,
   courses,
+  compareSpeeds,
   crosses,
   sailingPath,
   legSail,
@@ -273,4 +274,21 @@ it('updates opposing current every half hour and distinguishes a blocked course 
   expect(blocked.error).toContain('Opposing current')
   expect(blocked.arrival).toBeNull()
   expect(blocked.blocked).toBe(true)
+})
+
+it('withholds the arrival range when slower sailing reaches calm wind', () => {
+  const key = grid(midpoint(harbors[0].position, b))
+  const forecast = [
+    { time: 0, wind: 3.2, direction: 90, gust: 5 },
+    { time: hour, wind: 0, direction: 90, gust: 0 },
+  ] as Weather[]
+  const trip = compareSpeeds(plan, { [key]: forecast }, {})
+  expect(trip.arrival).toBeLessThan(hour)
+  expect(trip.range).toBeNull()
+  forecast[1].wind = 8
+  const resumed = compareSpeeds(plan, { [key]: forecast }, {})
+  const remaining = trip.nm - 0.75 * 3.2 * 0.52 * 0.85
+  expect(resumed.range?.latest).toBeCloseTo(
+    hour + (remaining / (8 * 0.52 * 0.85)) * hour,
+  )
 })

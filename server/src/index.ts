@@ -84,8 +84,8 @@ function feed(
 feed('weather', 30, async (id) => {
   const [latitude, longitude] = z
     .tuple([
-      z.coerce.number().min(37.68).max(38.05),
-      z.coerce.number().min(-122.6).max(-122.2),
+      z.coerce.number().min(37.45).max(38.05),
+      z.coerce.number().min(-123.15).max(-122.2),
     ])
     .parse(id.split(','))
   const { data } = await api.get('https://api.open-meteo.com/v1/forecast', {
@@ -152,9 +152,9 @@ function inRegion(coords: unknown): boolean {
   if (!Array.isArray(coords)) return false
   if (typeof coords[0] === 'number')
     return (
-      coords[0] >= -122.6 &&
+      coords[0] >= -123.15 &&
       coords[0] <= -122.2 &&
-      coords[1] >= 37.68 &&
+      coords[1] >= 37.45 &&
       coords[1] <= 38.05
     )
   return coords.some(inRegion)
@@ -262,7 +262,7 @@ feed('current', 360, async (id) => {
   )
 })
 feed('alerts', 5, async (id) => {
-  const zone = z.enum(['PZZ530', 'PZZ531']).parse(id)
+  const zone = z.enum(['PZZ530', 'PZZ531', 'PZZ545', 'PZZ571']).parse(id)
   const { data } = await api.get('https://api.weather.gov/alerts/active', {
     params: { zone },
   })

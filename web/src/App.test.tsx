@@ -247,7 +247,7 @@ it('keeps a shared direct return and the saved plan intact on repeated Start cli
   }
 })
 
-it('shows maneuvers across map designs and inspects a finished one-way route until edited', async () => {
+it('shows maneuvers with a synchronized timeline and inspects a finished one-way route until edited', async () => {
   render(<App />)
   fireEvent.click(screen.getByText('Plan a sail'))
   fireEvent.click(await screen.findByText('West mark'))
@@ -259,7 +259,7 @@ it('shows maneuvers across map designs and inspects a finished one-way route unt
   expect(overlay.getByText('Current').parentElement).toHaveTextContent(
     'Unavailable',
   )
-  expect(screen.getByText('Passage')).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByLabelText('Trip totals')).toBeVisible()
   fireEvent.click(screen.getByText('East mark'))
   await overlay.findByText(/^Gybe ~/)
   expect(screen.queryByText('Wind field')).toBeNull()
@@ -273,13 +273,11 @@ it('shows maneuvers across map designs and inspects a finished one-way route unt
   expect(metrics.getByText(/nm$/)).toBeVisible()
   expect(metrics.getByText(/min$|[0-9]m$/, { selector: 'dd' })).toBeVisible()
   expect(metrics.getByText(/kt$/)).toBeVisible()
-  fireEvent.click(screen.getByText('Helm'))
-  expect(overlay.getByLabelText(/^Initial true course/)).toBeVisible()
-  expect(screen.getByLabelText('Leg conditions')).toHaveTextContent('Wind from')
-  expect(overlay.getByText('Leg · Downwind')).toBeVisible()
+  const timeline = within(screen.getByLabelText('Passage timeline'))
+  expect(timeline.getByLabelText('Select map leg')).toHaveValue('1')
   fireEvent.click(screen.getByText('West mark'))
   expect(overlay.getByText(/^Tack ~/)).toBeVisible()
-  fireEvent.click(screen.getByText('Timeline'))
+  expect(timeline.getByLabelText('Select map leg')).toHaveValue('0')
   expect(screen.getByLabelText('Passage timeline')).toBeVisible()
   fireEvent.click(screen.getByText('Open water'))
   expect(screen.getByText('2 waypoints')).toBeVisible()
@@ -319,7 +317,7 @@ it('offers a working departure after calm wind and applies it on request', async
   expect(await overlay.findByLabelText('Selected leg estimates')).toBeVisible()
 })
 
-it('keeps whole-trip totals across legs and map views on a shared Sausalito return', async () => {
+it('keeps whole-trip totals across legs and timeline selections on a shared Sausalito return', async () => {
   const plan = {
     harbor: 1,
     model: 'Catalina 425',
@@ -375,13 +373,49 @@ it('keeps whole-trip totals across legs and map views on a shared Sausalito retu
     fireEvent.click(
       legs.getByRole('button', { name: /Waypoint 4 → Sausalito/ }),
     )
-    for (const design of ['Passage', 'Helm', 'Timeline']) {
-      fireEvent.click(screen.getByText(design))
-      const overlay = screen.getByLabelText('Selected leg briefing')
-      expect(overlay).toHaveTextContent('Downwind')
-      expect(overlay).toHaveTextContent('5 gybes · Broad reaches')
-      expect(screen.getByLabelText('Trip totals').textContent).toBe(before)
-    }
+    const overlay = screen.getByLabelText('Selected leg briefing')
+    expect(overlay).toHaveTextContent('Downwind')
+    expect(overlay).toHaveTextContent('5 gybes · Broad reaches')
+    const timeline = within(screen.getByLabelText('Passage timeline'))
+    const slider = timeline.getByRole('slider')
+    expect(slider).toHaveValue('4')
+    fireEvent.change(slider, { target: { value: '1' } })
+    expect(overlay).toHaveTextContent('Waypoint 1 → Waypoint 2')
+    expect(legs.getAllByRole('button')[1]).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    fireEvent.click(timeline.getAllByRole('button')[4])
+    expect(overlay).toHaveTextContent('Waypoint 4 → Sausalito')
+    expect(screen.getByLabelText('Trip totals').textContent).toBe(before)
+  } finally {
+    history.replaceState(null, '', location.pathname)
+  }
+})
+
+it('loads a shared offshore route with coastal alerts and GPS waypoints', async () => {
+  const plan = {
+    harbor: 0,
+    points: [
+      [-122.56, 37.8],
+      [-122.98, 37.71],
+    ],
+    model: '',
+    length: 35,
+    round: false,
+    finished: true,
+  }
+  location.hash = encodeURIComponent(JSON.stringify(plan))
+  try {
+    render(<App />)
+    expect(
+      await within(screen.getByLabelText('Trip totals')).findByText(
+        'Sailing distance',
+      ),
+    ).toBeVisible()
+    expect(screen.getByText(/37.710° N, 122.980° W/)).toBeVisible()
+    expect(fetch).toHaveBeenCalledWith('/api/alerts/PZZ545', expect.anything())
+    expect(fetch).toHaveBeenCalledWith('/api/alerts/PZZ571', expect.anything())
   } finally {
     history.replaceState(null, '', location.pathname)
   }

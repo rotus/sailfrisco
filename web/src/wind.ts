@@ -1,6 +1,6 @@
 import { at, distance, grid, type Point, type Wind } from './sailing'
 
-// Central Bay forecast cells, from the Gate to the East Bay.
+// Central Bay and the offshore corridor to the Farallones.
 export const windSites: Point[] = [
   [-122.48, 37.82],
   [-122.42, 37.81],
@@ -11,6 +11,12 @@ export const windSites: Point[] = [
   [-122.45, 37.88],
   [-122.39, 37.89],
   [-122.34, 37.88],
+  [-122.56, 37.8],
+  [-122.66, 37.78],
+  [-122.76, 37.76],
+  [-122.86, 37.74],
+  [-122.96, 37.71],
+  [-123.06, 37.7],
 ]
 
 export function windSamples(

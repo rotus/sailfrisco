@@ -8,10 +8,12 @@ import {
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Notice } from './feeds'
-import bay from './bay.json'
 import WindLines, { WindControl } from './WindLines'
 import {
   crosses,
+  waterPolygons,
+  inPlanningArea,
+  planningArea,
   distance,
   clock,
   midpoint,
@@ -25,16 +27,19 @@ import {
   type Point,
 } from './sailing'
 
+const { west, east, south, north } = planningArea
 const places: [string, Point][] = [
   ['Angel Island', [-122.433, 37.86]],
   ['Alcatraz', [-122.423, 37.826]],
   ['Treasure Island', [-122.37, 37.825]],
+  ['Farallon Islands', [-123.003, 37.698]],
+  ['Pacific Ocean', [-122.78, 37.76]],
+  ['Point Bonita', [-122.53, 37.815]],
   ['Golden Gate', [-122.478, 37.82]],
   ['Oakland', [-122.27, 37.811]],
   ['Raccoon Strait', [-122.44, 37.873]],
 ]
 type Props = {
-  view: string
   inspecting: boolean
   notices: Notice[]
   plan: Plan
@@ -44,7 +49,6 @@ type Props = {
   returnToStart: () => void
 }
 export default function BayMap({
-  view: design,
   inspecting,
   notices,
   plan,
@@ -77,6 +81,8 @@ export default function BayMap({
         : undefined,
     [wind, lng, lat],
   )
+  const [outside, setOutside] = useState(false)
+  const [ocean, setOcean] = useState(false)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let view: Map
@@ -86,20 +92,42 @@ export default function BayMap({
         center: [-122.407, 37.84],
         zoom: 11,
         maxBounds: [
-          [-122.59, 37.68],
-          [-122.2, 38.04],
+          [-123.55, 36.95],
+          [-121.8, 38.55],
         ],
         attributionControl: false,
         style: {
           version: 8,
           sources: {
+            outside: {
+              type: 'geojson',
+              data: {
+                type: 'Polygon',
+                coordinates: [
+                  [
+                    [-125, 36],
+                    [-121, 36],
+                    [-121, 39],
+                    [-125, 39],
+                    [-125, 36],
+                  ],
+                  [
+                    [west, south],
+                    [west, north],
+                    [east, north],
+                    [east, south],
+                    [west, south],
+                  ],
+                ],
+              },
+            },
             notices: {
               type: 'geojson',
               data: { type: 'FeatureCollection', features: [] },
             },
             bay: {
               type: 'geojson',
-              data: { type: 'MultiPolygon', coordinates: bay },
+              data: { type: 'MultiPolygon', coordinates: waterPolygons },
             },
             legs: {
               type: 'geojson',
@@ -126,6 +154,12 @@ export default function BayMap({
               type: 'line',
               source: 'bay',
               paint: { 'line-color': '#93bcb8', 'line-width': 1.5 },
+            },
+            {
+              id: 'outside',
+              source: 'outside',
+              type: 'fill',
+              paint: { 'fill-color': '#d9e1e1' },
             },
             {
               id: 'area',
@@ -198,54 +232,28 @@ export default function BayMap({
   useEffect(() => {
     if (!map) return
     function click({ lngLat }: { lngLat: { lng: number; lat: number } }) {
-      add([+lngLat.lng.toFixed(5), +lngLat.lat.toFixed(5)])
+      const point: Point = [+lngLat.lng.toFixed(5), +lngLat.lat.toFixed(5)]
+      const beyond = !inspecting && !inPlanningArea(point)
+      setOutside(beyond)
+      if (!beyond) add(point)
     }
     map.on('click', click)
     return () => {
       map.off('click', click)
     }
-  }, [map, add])
-  useEffect(() => {
-    if (!map) return
-    const timeline = design === 'Timeline'
-    map.setPaintProperty(
-      'land',
-      'background-color',
-      timeline ? '#f3ebde' : '#efeedf',
-    )
-    map.setPaintProperty(
-      'water',
-      'fill-color',
-      timeline ? '#c9dfef' : '#cbe6e5',
-    )
-  }, [map, design])
+  }, [map, add, inspecting])
   const bends = JSON.stringify(legs.filter((l) => l.turn).map((l) => l.to))
   useEffect(() => {
     if (!map) return
     const bounds = new LngLatBounds([-122.49, 37.794], [-122.32, 37.89])
+    if (ocean) bounds.extend([-123.06, 37.65])
     for (const { position } of destinations) bounds.extend(position)
     for (const point of plan.points) bounds.extend(point)
     for (const turn of JSON.parse(bends)) bounds.extend(turn)
     function fit() {
       if (!map) return
-      const width = map.getContainer().clientWidth
-      const plotted = plan.points.length > 0
-      const side = plotted && design === 'Helm' && width >= 800
       map.fitBounds(bounds, {
-        padding: {
-          left: side ? 310 : 68,
-          right: 68,
-          top: plotted && design === 'Timeline' ? 168 : 92,
-          bottom: !plotted
-            ? 86
-            : side
-              ? 164
-              : width >= 800
-                ? 230
-                : design !== 'Timeline'
-                  ? 410
-                  : 310,
-        },
+        padding: { left: 44, right: 44, top: 86, bottom: 60 },
         duration: 0,
       })
     }
@@ -254,7 +262,7 @@ export default function BayMap({
     return () => {
       map.off('resize', fit)
     }
-  }, [map, plan.points, bends, design])
+  }, [map, plan.points, bends, ocean])
   // Keep focused harbor buttons mounted across route and forecast updates.
   const pins = useMemo(
     () =>
@@ -392,6 +400,22 @@ export default function BayMap({
             <WindLines map={map} depart={forecastTime} anchor={anchor} />
           )}
         </WindControl>
+      )}
+      {map && (
+        <button
+          className="extent"
+          onClick={() => {
+            setOcean(!ocean)
+            setOutside(false)
+          }}
+        >
+          {ocean ? 'Fit route' : 'Show Pacific'}
+        </button>
+      )}
+      {outside && (
+        <div className="extent-notice" role="status">
+          Outside planning area · 123.15° W to 122.2° W, 37.45° N to 38.05° N
+        </div>
       )}
       {failed && (
         <p>Map needs WebGL. Use the harbor shortcuts to plot a trip.</p>

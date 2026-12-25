@@ -548,44 +548,6 @@ footer a {
   min-height: 42px;
   font-variant-numeric: tabular-nums;
 }
-.trip-summary dl {
-  display: grid;
-  grid-template-columns: 1.25fr 1.25fr 1fr 1fr;
-  background: #e2f2ed;
-  border-radius: 16px;
-  padding: 28px 0;
-  margin: 14px 0;
-  font-variant-numeric: tabular-nums;
-}
-.trip-summary dl div {
-  padding-inline: clamp(16px, 2.5vw, 42px);
-  border-left: 1px solid #bed9d1;
-}
-.trip-summary dl div:first-child {
-  border: 0;
-}
-.trip-summary dt {
-  color: var(--quiet);
-  font-size: 14px;
-  font-weight: 600;
-}
-.trip-summary dd {
-  margin: 6px 0 0;
-  line-height: 1.12;
-  font-size: clamp(24px, 2.6vw, 40px);
-  font-weight: 600;
-  letter-spacing: -0.045em;
-}
-.trip-summary dl div:nth-child(-n + 2) dd:first-of-type {
-  font-size: clamp(30px, 3.6vw, 56px);
-  color: var(--teal);
-}
-.trip-summary .date {
-  letter-spacing: normal;
-  font-size: 15px;
-  font-weight: 500;
-}
-.trip-summary details,
 .waypoints details {
   padding-block: 12px;
   color: var(--quiet);
@@ -969,20 +931,6 @@ output {
   .route-overview {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 24px;
-  }
-  .trip-summary dl {
-    grid-template-columns: repeat(2, 1fr);
-    row-gap: 24px;
-    padding-block: 20px;
-  }
-  .trip-summary dl div:nth-child(3) {
-    border: 0;
-  }
-  .trip-summary dl div {
-    padding-inline: 12px;
-  }
-  .trip-summary dl div:nth-child(-n + 2) dd:first-of-type {
-    font-size: clamp(23px, 7vw, 36px);
   }
   .leg-list button {
     grid-template-columns: 28px minmax(0, 1fr) auto;

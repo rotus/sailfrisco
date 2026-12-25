@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import bay from './bay.json'
 import type { Map } from 'maplibre-gl'
-import { clock, grid, type Wind, type Point } from './sailing'
+import {
+  clock,
+  grid,
+  waterPolygons,
+  inPlanningArea,
+  type Wind,
+  type Point,
+} from './sailing'
 import { windAt, windSites, windSamples } from './wind'
 
 type Forecast = Record<string, Wind[]>
@@ -79,7 +85,7 @@ export default function WindLines({
       ctx.lineCap = 'round'
       // Clip strokes to the same marine-zone outlines as the basemap.
       const water = new Path2D()
-      for (const polygon of bay) {
+      for (const polygon of waterPolygons) {
         for (const ring of polygon) {
           ring.forEach(([lng, lat], i) => {
             const p = map.project([lng, lat])
@@ -104,6 +110,7 @@ export default function WindLines({
           const x = col + Math.random() * 30,
             y = row + Math.random() * 26
           const { lng, lat } = map.unproject([x, y])
+          if (!inPlanningArea([lng, lat])) continue
           const wind = windAt([lng, lat], samples)
           if (!wind) continue
           const speed = Math.hypot(wind.east, wind.north)

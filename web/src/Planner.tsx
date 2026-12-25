@@ -27,7 +27,7 @@ import {
   type Point,
 } from './sailing'
 import { Harbor } from './Conditions'
-import LegOverlay from './LegOverlay'
+import LegPanel, { TripTimeline } from './LegPanel'
 import './plannerMap.css'
 import type { Feeds } from './feeds'
 const BayMap = lazy(() => import('./BayMap'))
@@ -46,7 +46,6 @@ export default function Planner({
   change: (update: Partial<Plan>) => void
   feeds: Feeds
 }) {
-  const [view, setView] = useState('Passage')
   const [selected, setSelected] = useState(0)
   const [share, setShare] = useState<{ plan: Plan; text: string }>()
   const { weather, currents, loading } = feeds
@@ -217,17 +216,6 @@ export default function Planner({
         </div>
         <div className="chart">
           <div className="chart-toolbar">
-            <div role="group" aria-label="Map design">
-              {['Passage', 'Helm', 'Timeline'].map((name) => (
-                <button
-                  key={name}
-                  aria-pressed={name === view}
-                  onClick={() => setView(name)}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
             <div className="legend">
               <span>– – Direct</span>
               <span>━━ Projected</span>
@@ -246,31 +234,9 @@ export default function Planner({
             </div>
           </div>
           {share?.plan === plan && <output>{share.text}</output>}
-          <div className={'map-stage ' + view + (count ? ' plotted' : '')}>
-            <Suspense fallback={<div className="map">Loading map…</div>}>
-              <BayMap
-                view={view}
-                notices={feeds.notices}
-                plan={plan}
-                legs={trip.legs}
-                selected={active}
-                add={mapClick}
-                inspecting={inspecting}
-                returnToStart={() => {
-                  if (inspecting) mapClick(harbor.position)
-                  else
-                    change({ round: true, directReturn: true, finished: true })
-                }}
-              />
-            </Suspense>
-            {!count && (
-              <div className="map-hint">
-                Tap the map or a harbor to plot your first leg
-              </div>
-            )}
-            {count > 0 && (
-              <LegOverlay
-                view={view}
+          <div className="planning-row">
+            {count > 0 ? (
+              <LegPanel
                 plan={plan}
                 trip={trip}
                 active={active}
@@ -279,8 +245,52 @@ export default function Planner({
                 departAt={(time) => change({ depart: time })}
                 select={(i) => selectLeg(i, true)}
               />
+            ) : (
+              <section className="leg-panel empty">
+                <h2>First leg</h2>
+                <strong>From {harbor.name}</strong>
+                <p>Choose a harbor or tap the map to add a waypoint.</p>
+                <p>Tap Start to return home.</p>
+              </section>
             )}
+            <div className="map-stage">
+              <Suspense fallback={<div className="map">Loading map…</div>}>
+                <BayMap
+                  notices={feeds.notices}
+                  plan={plan}
+                  legs={trip.legs}
+                  selected={active}
+                  add={mapClick}
+                  inspecting={inspecting}
+                  returnToStart={() => {
+                    if (inspecting) mapClick(harbor.position)
+                    else
+                      change({
+                        round: true,
+                        directReturn: true,
+                        finished: true,
+                      })
+                  }}
+                />
+              </Suspense>
+            </div>
+            <TripSummary
+              plan={plan}
+              trip={trip}
+              later={later}
+              loading={loading}
+              canDelay={times.includes(depart + hour)}
+              change={change}
+            />
           </div>
+          {count > 0 && (
+            <TripTimeline
+              plan={plan}
+              trip={trip}
+              active={active}
+              select={(i) => selectLeg(i, true)}
+            />
+          )}
           {trip.error && (
             <p role="status">
               {loading ? 'Getting leg forecasts…' : trip.error}
@@ -446,14 +456,6 @@ export default function Planner({
             )}
           </section>
         </div>
-        <TripSummary
-          plan={plan}
-          trip={trip}
-          later={later}
-          loading={loading}
-          canDelay={times.includes(depart + hour)}
-          change={change}
-        />
       </section>
       <details className="wrap notices">
         <summary>
@@ -604,83 +606,83 @@ function TripSummary({
     ? trip.nm
     : stops.slice(1).reduce((sum, to, i) => sum + distance(stops[i], to), 0)
   return (
-    <div className="wrap trip-summary">
+    <section className="trip-summary">
+      <h2>Trip totals</h2>
+      <dl aria-label="Trip totals">
+        <div>
+          <dt>Departure</dt>
+          <dd>{clock(depart)}</dd>
+          <dd className="date">{day(depart)}</dd>
+        </div>
+        <div>
+          <dt>{home ? 'Back at harbor' : 'Arrival'}</dt>
+          <dd>{trip.arrival ? clock(trip.arrival) : '—'}</dd>
+          <dd className="date">
+            {trip.arrival
+              ? day(trip.arrival)
+              : !plan.points.length
+                ? 'Awaiting first leg'
+                : loading
+                  ? 'Calculating…'
+                  : 'No estimate'}
+          </dd>
+        </div>
+        <div>
+          <dt>Duration</dt>
+          <dd>{trip.arrival ? duration(trip.arrival - depart) : '—'}</dd>
+        </div>
+        <div>
+          <dt>{trip.arrival ? 'Sailing distance' : 'Direct distance'}</dt>
+          <dd>{miles.toFixed(1)} nm</dd>
+        </div>
+      </dl>
       {plan.points.length > 0 && (
-        <>
-          <h2>Trip totals</h2>
-          <dl aria-label="Trip totals">
-            <div>
-              <dt>Departure</dt>
-              <dd>{clock(depart)}</dd>
-              <dd className="date">{day(depart)}</dd>
-            </div>
-            <div>
-              <dt>{home ? 'Back at harbor' : 'Arrival'}</dt>
-              <dd>{trip.arrival ? clock(trip.arrival) : '—'}</dd>
-              <dd className="date">
-                {trip.arrival
-                  ? day(trip.arrival)
-                  : loading
-                    ? 'Calculating…'
-                    : 'No estimate'}
-              </dd>
-            </div>
-            <div>
-              <dt>Duration</dt>
-              <dd>{trip.arrival ? duration(trip.arrival - depart) : '—'}</dd>
-            </div>
-            <div>
-              <dt>{trip.arrival ? 'Sailing distance' : 'Direct distance'}</dt>
-              <dd>{miles.toFixed(1)} nm</dd>
-            </div>
-          </dl>
-          <details>
-            <summary>Compare departures</summary>
-            <div className="compare">
-              {[trip, later].map((result, index) => (
-                <button
-                  key={index}
-                  disabled={index === 1 && !canDelay}
-                  onClick={() => change({ depart: depart + index * hour })}
-                >
-                  <strong>
-                    {index ? 'One hour later' : 'Selected'} ·{' '}
-                    {clock(depart + index * hour)}
-                  </strong>
-                  <b>
-                    {plan.round ? 'Back' : 'Arrive'} ~{' '}
-                    {result.range
-                      ? eta(result.range.earliest, depart) +
-                        ' – ' +
-                        eta(result.range.latest, depart)
-                      : eta(result.arrival, depart)}
-                  </b>
-                  {result.arrival ? (
-                    <span>
-                      {!result.range && (
-                        <>
-                          Base ETA only · speed range unavailable
-                          <br />
-                        </>
-                      )}
-                      {result.nm.toFixed(1)} nm ·{' '}
-                      {Math.round(
-                        (result.arrival - depart - index * hour) / 60000,
-                      )}{' '}
-                      min · {result.legs.filter((l) => l.turn).length} maneuvers
-                      <br />
-                      Peak gust under sail {number(result.peakGust)} kt
-                    </span>
-                  ) : loading ? (
-                    'Updating…'
-                  ) : (
-                    result.error || 'No estimate'
-                  )}
-                </button>
-              ))}
-            </div>
-          </details>
-        </>
+        <details>
+          <summary>Compare departures</summary>
+          <div className="compare">
+            {[trip, later].map((result, index) => (
+              <button
+                key={index}
+                disabled={index === 1 && !canDelay}
+                onClick={() => change({ depart: depart + index * hour })}
+              >
+                <strong>
+                  {index ? 'One hour later' : 'Selected'} ·{' '}
+                  {clock(depart + index * hour)}
+                </strong>
+                <b>
+                  {plan.round ? 'Back' : 'Arrive'} ~{' '}
+                  {result.range
+                    ? eta(result.range.earliest, depart) +
+                      ' – ' +
+                      eta(result.range.latest, depart)
+                    : eta(result.arrival, depart)}
+                </b>
+                {result.arrival ? (
+                  <span>
+                    {!result.range && (
+                      <>
+                        Base ETA only · speed range unavailable
+                        <br />
+                      </>
+                    )}
+                    {result.nm.toFixed(1)} nm ·{' '}
+                    {Math.round(
+                      (result.arrival - depart - index * hour) / 60000,
+                    )}{' '}
+                    min · {result.legs.filter((l) => l.turn).length} maneuvers
+                    <br />
+                    Peak gust under sail {number(result.peakGust)} kt
+                  </span>
+                ) : loading ? (
+                  'Updating…'
+                ) : (
+                  result.error || 'No estimate'
+                )}
+              </button>
+            ))}
+          </div>
+        </details>
       )}
       <details>
         <summary>Sailing assumptions</summary>
@@ -698,6 +700,6 @@ function TripSummary({
           clearance checks.
         </p>
       </details>
-    </div>
+    </section>
   )
 }

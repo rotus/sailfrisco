@@ -325,3 +325,15 @@ it('keeps returning points of sail while combining adjacent repeats', () => {
     'Broad reach → Close-hauled → Broad reach',
   )
 })
+
+it('routes through the Gate to offshore water and excludes Farallon land', () => {
+  const mark: Point = [-123.02, 37.69]
+  expect(inBay([-123.003, 37.698])).toBe(false)
+  for (const wind of [90, 270]) {
+    const path = sailingPath(harbors[0].position, mark, wind)!
+    expect(path.at(-1)).toEqual(mark)
+    path
+      .slice(1)
+      .forEach((point, i) => expect(crosses(path[i], point)).toBe(false))
+  }
+})

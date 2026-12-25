@@ -1,5 +1,19 @@
 import TinyQueue from 'tinyqueue'
 import bay from './bay.json'
+import pacific from './pacific.json'
+
+// NWS PZZ545 and PZZ571, joined and clipped just beyond the planning area.
+export const waterPolygons = [...bay, pacific]
+export const planningArea = {
+  west: -123.15,
+  east: -122.2,
+  south: 37.45,
+  north: 38.05,
+}
+export function inPlanningArea([lng, lat]: Point) {
+  const { west, east, south, north } = planningArea
+  return lng >= west && lng <= east && lat >= south && lat <= north
+}
 
 export type Point = [number, number]
 export type Wind = {
@@ -248,7 +262,7 @@ export function nearestSite(point: Point) {
 // NWS marine-zone outlines are coarse. Use only to flag possible crossings.
 // Index edges by latitude so scrubbing a route avoids scanning the entire coastline.
 const band = (lat: number) => Math.floor(lat * 100)
-const shores = bay.map((polygon) => {
+const shores = waterPolygons.map((polygon) => {
   const rows = new Map<number, number[][]>()
   for (const ring of polygon) {
     for (let i = 1; i < ring.length; i++) {

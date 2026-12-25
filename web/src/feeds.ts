@@ -41,6 +41,9 @@ export function useFeeds(plan: Plan, planning: boolean) {
     ]),
   ]
   const hasLevels = ['9414290', '9414750', '9414816'].includes(harbor.station)
+  const zones = ['PZZ530', 'PZZ531']
+  if (planning && points.some(([lng]) => lng < -122.51))
+    zones.push('PZZ545', 'PZZ571')
   const paths = [
     ...(hasLevels ? ['levels/' + harbor.station] : []),
     ...(planning ? ['notices/bay'] : []),
@@ -48,8 +51,7 @@ export function useFeeds(plan: Plan, planning: boolean) {
     'wind/9414290',
     'tides/' + harbor.station,
     ...sites.map((s) => 'current/' + s.id),
-    'alerts/PZZ530',
-    'alerts/PZZ531',
+    ...zones.map((zone) => 'alerts/' + zone),
   ]
   const key = paths.join('|')
   const refresh = Math.floor(now / 300000)
@@ -86,7 +88,7 @@ export function useFeeds(plan: Plan, planning: boolean) {
   const currents: Record<string, Current[]> = {}
   for (const site of sites)
     currents[site.id] = data<Current[]>('current/' + site.id) ?? []
-  const alerts = ['PZZ530', 'PZZ531'].flatMap(
+  const alerts = zones.flatMap(
     (zone) => data<{ alerts: Alert[] }>('alerts/' + zone)?.alerts ?? [],
   )
   const forecast = weather[grids[0]]

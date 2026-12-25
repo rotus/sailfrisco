@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { boats, harbors, hour, type Plan } from './sailing'
+import { boats, harbors, hour, inPlanningArea, type Plan } from './sailing'
 import { useFeeds } from './feeds'
 import { Conditions, HarborWeather, Timeline, WindOutlook } from './Conditions'
 import Planner from './Planner'
@@ -31,10 +31,7 @@ function initialPlan(): Plan {
           p.length === 2 &&
           Number.isFinite(p[0]) &&
           Number.isFinite(p[1]) &&
-          p[0] >= -122.6 &&
-          p[0] <= -122.2 &&
-          p[1] >= 37.68 &&
-          p[1] <= 38.05,
+          inPlanningArea([p[0], p[1]]),
       )
     ) {
       return {
@@ -170,8 +167,8 @@ export default function App() {
           <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">
             USGS The National Map
           </a>
-          . Forecast units converted for sailing. NWS PZZ530 / PZZ531 zone
-          outlines.
+          . Forecast units converted for sailing. NWS PZZ530 / PZZ531 / PZZ545 /
+          PZZ571 zone outlines.
         </div>
       </footer>
     </>

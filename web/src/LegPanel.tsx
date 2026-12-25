@@ -21,7 +21,6 @@ import {
 } from './sailing'
 
 type Props = {
-  view: string
   plan: Plan
   trip: ReturnType<typeof sail>
   active: number
@@ -87,8 +86,7 @@ function LegMetrics({
   )
 }
 
-export default function LegOverlay({
-  view,
+export default function LegPanel({
   plan,
   trip,
   active,
@@ -110,22 +108,12 @@ export default function LegOverlay({
   const nm = first
     ? courses.reduce((sum, l) => sum + l.nm, 0)
     : distance(stops[active], stops[active + 1])
-  const strip = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const list = strip.current
-    if (list) {
-      const item = list.children[active] as HTMLElement
-      list.scrollLeft =
-        item.offsetLeft - (list.clientWidth - item.offsetWidth) / 2
-    }
-  }, [active, view])
-  const passage = view === 'Passage'
   const current = first?.current
   const slack = current && Math.abs(current.speed) < 0.05
   const weather = first && (
     <div className="stage-weather">
       <div className="wind-reading">
-        {passage && <PiWindBold aria-hidden="true" />}
+        <PiWindBold aria-hidden="true" />
         <div>
           <span>Wind from {compass(first.wind.direction)}</span>
           <strong>{number(first.wind.wind)} kt</strong>
@@ -133,7 +121,7 @@ export default function LegOverlay({
         </div>
       </div>
       <div className="current-reading">
-        {passage && <PiWavesBold aria-hidden="true" />}
+        <PiWavesBold aria-hidden="true" />
         <div>
           <span>
             {current?.direction != null && !slack
@@ -164,7 +152,6 @@ export default function LegOverlay({
         {arrival && ' – ' + clock(arrival)}
       </span>
       <strong className={maneuver?.course.turn ?? undefined}>
-        {view === 'Timeline' && degrees(first.heading) + ' true · '}
         {maneuver
           ? maneuver.course.turn + ' ~ ' + clock(maneuver.course.end)
           : 'Direct'}
@@ -181,58 +168,91 @@ export default function LegOverlay({
     </div>
   )
   return (
-    <>
-      {view === 'Timeline' && (
-        <div ref={strip} className="stage-strip" aria-label="Passage timeline">
-          {stops.slice(1).map((_, i) => {
-            const stage = trip.legs.filter((l) => l.routeIndex === i)
-            const leg = stage[0]
-            return (
-              <button
-                key={i}
-                aria-pressed={i === active}
-                onClick={() => select(i)}
-              >
-                <span>
-                  {leg ? clock(leg.start) : '—'} ·{' '}
-                  {firstManeuver(stage)?.course.turn ??
-                    (leg ? 'Direct' : 'No estimate')}
-                </span>
-                {i + 1}. {legEndpoints(plan, i)}
-              </button>
-            )
-          })}
+    <section className="leg-panel" aria-label="Selected leg briefing">
+      <div className="stage-select">
+        <button
+          aria-label="Previous leg"
+          disabled={!active}
+          onClick={() => select(active - 1)}
+        >
+          ‹
+        </button>
+        <div>
+          <span>
+            Leg {active + 1} / {count}{' '}
+            {home && active === count - 1 && ' · Finish'}
+            {!first && ' · ' + nm.toFixed(1) + ' nm'}
+            {!first && ' direct'}
+          </span>
+          <strong>{legEndpoints(plan, active)}</strong>
         </div>
+        <button
+          aria-label="Next leg"
+          disabled={active === count - 1}
+          onClick={() => select(active + 1)}
+        >
+          ›
+        </button>
+      </div>
+      {!first ? (
+        <div className="stage-course no-estimate">
+          {loading ? (
+            'Checking forecast…'
+          ) : (
+            <>
+              {trip.failedLeg != null && active > trip.failedLeg && (
+                <strong>Timing depends on leg {trip.failedLeg + 1}.</strong>
+              )}
+              {trip.error || 'No projection'}
+              {alternative != null && (
+                <button onClick={() => departAt(alternative)}>
+                  Depart {day(alternative)} · {clock(alternative)}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      ) : (
+        <>
+          <section
+            className="instruments"
+            aria-label="Course and conditions at leg start"
+          >
+            {course}
+            {weather}
+          </section>
+          <LegMetrics courses={courses} nm={nm} arrival={arrival} />
+          {briefing}
+        </>
       )}
-      <section className="leg-overlay" aria-label="Selected leg briefing">
-        <div className="stage-select">
-          <button
-            aria-label="Previous leg"
-            disabled={!active}
-            onClick={() => select(active - 1)}
-          >
-            ‹
-          </button>
-          <div>
-            <span>
-              Leg {active + 1} / {count}{' '}
-              {home && active === count - 1 && ' · Finish'}
-              {(!passage || !first) && ' · ' + nm.toFixed(1) + ' nm'}
-              {!first && ' direct'}
-            </span>
-            <strong>{legEndpoints(plan, active)}</strong>
-            {first && !passage && <b>Leg · {legSail(courses)}</b>}
-          </div>
-          <button
-            aria-label="Next leg"
-            disabled={active === count - 1}
-            onClick={() => select(active + 1)}
-          >
-            ›
-          </button>
-        </div>
+    </section>
+  )
+}
+
+export function TripTimeline({
+  plan,
+  trip,
+  active,
+  select,
+}: Pick<Props, 'plan' | 'trip' | 'active' | 'select'>) {
+  const stops = route(plan)
+  const count = stops.length - 1
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const list = strip.current
+    const item = list?.children[active] as HTMLElement | undefined
+    if (list && item)
+      list.scrollLeft =
+        item.offsetLeft - (list.clientWidth - item.offsetWidth) / 2
+  }, [active, count])
+  return (
+    <section className="trip-timeline" aria-label="Passage timeline">
+      <div className="timeline-controls">
+        <strong>Timeline</strong>
+        <span>{clock(plan.depart)}</span>
         <input
           aria-label="Select map leg"
+          aria-valuetext={legEndpoints(plan, active)}
           type="range"
           min={0}
           max={count - 1}
@@ -240,52 +260,29 @@ export default function LegOverlay({
           disabled={count === 1}
           onChange={(e) => select(+e.target.value)}
         />
-        {!first ? (
-          <div className="stage-course no-estimate">
-            {loading ? (
-              'Checking forecast…'
-            ) : (
-              <>
-                {trip.failedLeg != null && active > trip.failedLeg && (
-                  <strong>Timing depends on leg {trip.failedLeg + 1}.</strong>
-                )}
-                {trip.error || 'No projection'}
-                {alternative != null && (
-                  <button onClick={() => departAt(alternative)}>
-                    Depart {day(alternative)} · {clock(alternative)}
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-        ) : passage ? (
-          <>
-            <section
-              className="instruments"
-              aria-label="Course and conditions at leg start"
+
+        <span>{trip.arrival ? clock(trip.arrival) : '—'}</span>
+      </div>
+      <div ref={strip} className="stage-strip">
+        {stops.slice(1).map((_, i) => {
+          const stage = trip.legs.filter((l) => l.routeIndex === i)
+          const first = stage[0]
+          return (
+            <button
+              key={i}
+              aria-pressed={i === active}
+              onClick={() => select(i)}
             >
-              {course}
-              {weather}
-            </section>
-            <LegMetrics courses={courses} nm={nm} arrival={arrival} />
-            {briefing}
-          </>
-        ) : (
-          <>
-            <div className="navigation">
-              {view === 'Helm' && course}
-              {briefing}
-            </div>
-            {view === 'Timeline' && weather}
-          </>
-        )}
-      </section>
-      {view === 'Helm' && first && (
-        <section className="helm-weather" aria-label="Leg conditions">
-          <header>Conditions · {clock(first.start)}</header>
-          {weather}
-        </section>
-      )}
-    </>
+              <span>
+                {first ? clock(first.start) : '—'} ·{' '}
+                {firstManeuver(stage)?.course.turn ??
+                  (first ? 'Direct' : 'No estimate')}
+              </span>
+              {i + 1}. {legEndpoints(plan, i)}
+            </button>
+          )
+        })}
+      </div>
+    </section>
   )
 }

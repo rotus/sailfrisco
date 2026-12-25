@@ -98,3 +98,44 @@ it('keeps all waypoint legs selectable without forecasts and reveals the selecte
   expect(slider).toHaveAttribute('max', '19')
   expect(screen.getByText('Leg 20 · Return to harbor')).toBeVisible()
 })
+
+it('switches artwork for each harbor and remembers the selected style', async () => {
+  const view = render(<App />)
+  const scene = () =>
+    view.container
+      .querySelector<HTMLElement>('.hero')!
+      .style.getPropertyValue('--scene')
+  expect(scene()).toContain('sf-sail.webp')
+  fireEvent.click(screen.getByText('B · California prints'))
+  expect(scene()).toContain('sf-print.webp')
+  fireEvent.change(screen.getByLabelText('Departure harbor'), {
+    target: { value: '3' },
+  })
+  expect(scene()).toContain('alameda-print.webp')
+  await screen.findByText('0.6 mi')
+  view.unmount()
+  render(<App />)
+  expect(screen.getByText('B · California prints')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await screen.findByText('0.6 mi')
+})
+
+it('closes a multi-stop route without adding a waypoint', async () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Plan a sail' }))
+  fireEvent.click(screen.getByText('+ Tiburon'))
+  fireEvent.click(screen.getByText('+ Ayala Cove'))
+  expect(screen.getByText('Leg 2 · Ayala Cove')).toBeVisible()
+  fireEvent.click(screen.getByRole('checkbox'))
+  expect(screen.getByText('Leg 3 · Return to harbor')).toBeVisible()
+  expect(screen.getByText('2 waypoints')).toBeVisible()
+  expect(screen.getByText('Start · San Francisco')).toBeVisible()
+  expect(screen.getAllByText('Finish · San Francisco')).toHaveLength(2)
+  fireEvent.change(screen.getByLabelText('Return route'), {
+    target: { value: 'retrace' },
+  })
+  expect(screen.getByText('Leg 4 · Return to harbor')).toBeVisible()
+  await screen.findByText(/Unavailable or stale/)
+})

@@ -40,6 +40,7 @@ function initialPlan(): Plan {
     ) {
       return {
         ...saved,
+        directReturn: saved.directReturn === true,
         depart:
           saved.depart >= depart &&
           saved.depart < depart + 96 * hour &&
@@ -51,7 +52,15 @@ function initialPlan(): Plan {
   } catch {
     /* Private browsing or invalid share link. */
   }
-  return { harbor: 0, model: '', length: 30, depart, points: [], round: false }
+  return {
+    harbor: 0,
+    model: '',
+    length: 30,
+    depart,
+    points: [],
+    round: false,
+    directReturn: true,
+  }
 }
 
 export default function App() {

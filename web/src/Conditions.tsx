@@ -258,6 +258,24 @@ export function Conditions({
   children: React.ReactNode
   open: () => void
 }) {
+  const [art, setArt] = useState(() => {
+    try {
+      return localStorage.getItem('sailfrisco.art') === 'print'
+        ? 'print'
+        : 'sail'
+    } catch {
+      return 'sail'
+    }
+  })
+  function chooseArt(style: string) {
+    setArt(style)
+    try {
+      localStorage.setItem('sailfrisco.art', style)
+    } catch {
+      // Private browsing can limit storage to this view.
+    }
+  }
+  const image = harbors[plan.harbor].image
   const { now, forecast, conditions: w, observed, updated } = feeds
   const peak = forecast
     .filter((h) => h.time > now && h.time <= now + 6 * hour && h.gust != null)
@@ -273,7 +291,14 @@ export function Conditions({
   ]
   return (
     <>
-      <section className="hero">
+      <section
+        className="hero"
+        style={
+          {
+            '--scene': 'url(/harbors/' + image + '-' + art + '.webp)',
+          } as React.CSSProperties
+        }
+      >
         <div className="wrap">
           <strong className="eyebrow">
             {day(now)} · {clock(now)} Pacific
@@ -306,9 +331,29 @@ export function Conditions({
               </>
             )}
           </p>
-          <button className="primary" onClick={open}>
-            Plan a sail →
-          </button>
+          <div className="hero-actions">
+            <button className="primary" onClick={open}>
+              Plan a sail →
+            </button>
+            <div
+              className="art-picker"
+              role="group"
+              aria-label="Harbor artwork"
+            >
+              <button
+                aria-pressed={art === 'sail'}
+                onClick={() => chooseArt('sail')}
+              >
+                A · Under sail
+              </button>
+              <button
+                aria-pressed={art === 'print'}
+                onClick={() => chooseArt('print')}
+              >
+                B · California prints
+              </button>
+            </div>
+          </div>
         </div>
       </section>
       <div className="wrap">

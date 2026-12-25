@@ -8,6 +8,8 @@ import {
   compass,
   distance,
   harbors,
+  harborStops,
+  stopName,
   hour,
   hullSpeed,
   route,
@@ -58,7 +60,15 @@ export default function Planner({
   const segments = trip.legs.filter((l) => l.routeIndex === active)
   const next = trip.legs.find((l) => l.routeIndex === active + 1)
   const harbor = harbors[plan.harbor]
+  const finish = plan.round
+    ? harbor.name
+    : points.length &&
+      (stopName(points[points.length - 1]) ?? 'Waypoint ' + points.length)
   function add(p: Point) {
+    if (distance(harbor.position, p) < 0.05) {
+      if (points.length) change({ round: true, directReturn: true })
+      return
+    }
     if (
       points.length < 12 &&
       distance(points.at(-1) ?? harbor.position, p) > 0.02
@@ -90,7 +100,7 @@ export default function Planner({
           {share?.plan === plan && <output>{share.text}</output>}
           <h1>Plan a sail</h1>
           <label>
-            From <Harbor plan={plan} change={change} />
+            Start <Harbor plan={plan} change={change} />
           </label>
           <label>
             Boat{' '}
@@ -138,27 +148,73 @@ export default function Planner({
             </select>
           </label>
           <label>
-            Return via waypoints
+            Return to start
             <input
               type="checkbox"
               checked={plan.round}
               onChange={(e) => change({ round: e.target.checked })}
             />
           </label>
+          {plan.round && (
+            <label>
+              Return route
+              <select
+                value={plan.directReturn ? 'direct' : 'retrace'}
+                onChange={(e) =>
+                  change({ directReturn: e.target.value === 'direct' })
+                }
+              >
+                <option value="retrace">Retrace waypoints</option>
+                <option value="direct">Direct to start</option>
+              </select>
+            </label>
+          )}
           <p>
             {points.length === 12
               ? '12 waypoint limit reached'
-              : 'Tap the map to add a waypoint or choose a harbor.'}
+              : 'Tap the map or choose a harbor. Tap Start to close the route.'}
           </p>
           <div className="chips">
             {harbors
               .filter((h) => h !== harbor)
               .map((h) => (
-                <button key={h.name} onClick={() => add(h.position)}>
+                <button
+                  key={h.name}
+                  disabled={
+                    points.length === 12 ||
+                    distance(points.at(-1) ?? harbor.position, h.position) <=
+                      0.02
+                  }
+                  onClick={() => add(h.position)}
+                >
                   + {h.name}
                 </button>
               ))}
           </div>
+          <details className="stops" open>
+            <summary>Food, drinks & fuel</summary>
+            {harborStops.map((stop) => (
+              <div className="row" key={stop.name}>
+                <button
+                  disabled={
+                    points.length === 12 ||
+                    distance(points.at(-1) ?? harbor.position, stop.position) <=
+                      0.02
+                  }
+                  onClick={() => add(stop.position)}
+                >
+                  + {stop.name}
+                </button>
+                <a href={stop.url} target="_blank" rel="noreferrer">
+                  {stop.amenities} ↗
+                </a>
+              </div>
+            ))}
+            <small>
+              Approximate approaches. Check guest access and hours. Stop time is
+              excluded.
+            </small>
+          </details>
           {!!points.length && (
             <>
               <div className="row">
@@ -177,7 +233,7 @@ export default function Planner({
               {points.map((p, i) => (
                 <div key={i} className="row point">
                   {i + 1}.{' '}
-                  {harbors.find((h) => distance(h.position, p) < 0.01)?.name ??
+                  {stopName(p) ??
                     p[1].toFixed(3) +
                       '° N, ' +
                       Math.abs(p[0]).toFixed(3) +
@@ -218,6 +274,12 @@ export default function Planner({
               add={add}
             />
           </Suspense>
+          {!!points.length && (
+            <div className="route-ends">
+              <span>Start · {harbor.name}</span>
+              <span className="finish">Finish · {finish}</span>
+            </div>
+          )}
           <div className="legend">
             <span>– – Direct</span>
             <span>━━ Projected</span>
@@ -346,9 +408,12 @@ export default function Planner({
                   <strong>
                     Leg {i + 1} ·{' '}
                     {destination
-                      ? 'Waypoint ' + destination
+                      ? (stopName(to) ?? 'Waypoint ' + destination)
                       : 'Return to harbor'}
                   </strong>
+                  {i === count - 1 && (
+                    <span className="finish">Finish · {finish}</span>
+                  )}
                   {last ? (
                     <>
                       <b>

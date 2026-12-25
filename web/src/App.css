@@ -79,7 +79,7 @@ nav span {
       #102f3c99 51%,
       transparent 76%
     ),
-    url('/bay.webp') right 41% / 80% auto no-repeat,
+    var(--scene) 60% 62% / cover no-repeat,
     var(--ink);
   color: white;
   padding: 42px 0;
@@ -89,6 +89,31 @@ nav span {
   letter-spacing: 0.135em;
   font-size: 13px;
   color: var(--teal);
+}
+.hero-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 22px;
+}
+.art-picker {
+  display: flex;
+  border: 1px solid #ffffff70;
+  border-radius: 24px;
+  padding: 3px;
+  background: #102f3cde;
+}
+.art-picker button {
+  color: white;
+  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 20px;
+}
+.art-picker button:hover:enabled,
+.art-picker button[aria-pressed='true'] {
+  background: #e3f6f1;
+  color: var(--ink);
 }
 .hero .eyebrow,
 .sub {
@@ -347,7 +372,45 @@ output {
   padding: 5px 9px;
   box-shadow: 0 2px 5px #17364430;
 }
+.stops {
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+.stops summary {
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.route-ends {
+  display: flex;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 14px 16px 0;
+  font-weight: 600;
+}
+.finish::before {
+  content: '';
+  display: inline-block;
+  margin-right: 6px;
+  width: 16px;
+  height: 12px;
+  background: repeating-conic-gradient(white 0 25%, var(--ink) 0 50%) 0 0 / 8px
+    8px;
+  border: 1px solid currentColor;
+  vertical-align: -1px;
+}
+.pin {
+  white-space: nowrap;
+}
+.pin.finish,
 .pin.start {
+  z-index: 2;
+}
+.pin.start,
+.pin.start:hover:enabled {
+  color: white;
+  pointer-events: auto;
   background: var(--ink);
 }
 .pin.turn {
@@ -409,7 +472,7 @@ output {
     background-size: cover, cover;
     background-position:
       center,
-      70% 48%;
+      65% 50%;
   }
   .compare {
     gap: 6px;
@@ -455,7 +518,7 @@ output {
   .hero {
     padding: 36px 0;
     background-image:
-      linear-gradient(90deg, #102f3cee, #102f3c75), url('/bay.webp');
+      linear-gradient(90deg, #102f3cee, #102f3c75), var(--scene);
   }
   .hero h1 {
     font-size: clamp(36px, 10vw, 56px);

@@ -9,7 +9,14 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Notice } from './feeds'
 import bay from './bay.json'
-import { harbors, route, type Plan, type Leg, type Point } from './sailing'
+import {
+  distance,
+  harbors,
+  route,
+  type Plan,
+  type Leg,
+  type Point,
+} from './sailing'
 
 const places: [string, Point][] = [
   ['San Francisco', [-122.435, 37.79]],
@@ -174,7 +181,10 @@ export default function BayMap({ notices, plan, legs, selected, add }: Props) {
     if (!map) return
     const bounds = new LngLatBounds([-122.49, 37.794], [-122.32, 37.89])
     for (const point of route(plan)) bounds.extend(point)
-    map.fitBounds(bounds, { padding: 35, duration: 0 })
+    map.fitBounds(bounds, {
+      padding: { left: 75, right: 75, top: 35, bottom: 35 },
+      duration: 0,
+    })
   }, [map, plan.harbor, plan.points]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!map) return
@@ -183,13 +193,32 @@ export default function BayMap({ notices, plan, legs, selected, add }: Props) {
       ?.setData({ type: 'FeatureCollection', features: notices })
     const markers: Marker[] = []
     function pin(point: Point, label: string, style: string) {
-      const el = document.createElement('span')
+      const isStart = style.startsWith('start')
+      const el = document.createElement(isStart ? 'button' : 'span')
+      if (isStart) {
+        el.title = 'Return directly to start'
+        el.onclick = (event) => {
+          event.stopPropagation()
+          if (plan.points.length && !home) add(point)
+        }
+      }
       el.className = 'pin ' + style
       el.textContent = label
       markers.push(new Marker({ element: el }).setLngLat(point).addTo(map!))
     }
-    pin(harbors[plan.harbor].position, 'Start', 'start')
-    plan.points.forEach((point, i) => pin(point, String(i + 1), ''))
+    const start = harbors[plan.harbor].position
+    const last = plan.points.at(-1)
+    const home = last && (plan.round || distance(last, start) < 0.01)
+    pin(
+      start,
+      home ? 'Start / Finish' : 'Start',
+      home ? 'start finish' : 'start',
+    )
+    plan.points.forEach((point, i) => {
+      if (distance(point, start) < 0.01) return
+      const finish = !home && i === plan.points.length - 1
+      pin(point, finish ? 'Finish' : String(i + 1), finish ? 'finish' : '')
+    })
     legs.forEach((l) => {
       if (l.turn) pin(l.to, l.turn, 'turn')
     })
@@ -220,7 +249,7 @@ export default function BayMap({ notices, plan, legs, selected, add }: Props) {
         })),
     })
     return () => markers.forEach((m) => m.remove())
-  }, [map, plan, legs, selected, notices])
+  }, [map, plan, legs, selected, notices, add])
   return (
     <div className="map">
       <div ref={container} className="canvas" />

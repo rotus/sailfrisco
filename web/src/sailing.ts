@@ -26,40 +26,77 @@ export const hour = 3600000
 export const harbors: {
   name: string
   position: Point
+  image: string
   station: string
   exit: number
 }[] = [
   {
     name: 'San Francisco',
+    image: 'sf',
     position: [-122.44, 37.8105],
     station: '9414290',
     exit: 15,
   },
   {
     name: 'Sausalito',
+    image: 'sausalito',
     position: [-122.475, 37.855],
     station: '9414806',
     exit: 15,
   },
   {
     name: 'Berkeley',
+    image: 'berkeley',
     position: [-122.32, 37.862],
     station: '9414816',
     exit: 20,
   },
   {
     name: 'Alameda',
+    image: 'alameda',
     position: [-122.319, 37.796],
     station: '9414750',
     exit: 30,
   },
   {
     name: 'Richmond',
+    image: 'richmond',
     position: [-122.363, 37.902],
     station: '9414849',
     exit: 20,
   },
 ]
+// Approximate approaches in open water, not berth coordinates.
+export const harborStops: {
+  name: string
+  position: Point
+  amenities: string
+  url: string
+}[] = [
+  {
+    name: 'Tiburon',
+    position: [-122.457, 37.871],
+    amenities: 'Food & drinks',
+    url: 'https://samscafe.com/',
+  },
+  {
+    name: 'Emeryville',
+    position: [-122.319, 37.84],
+    amenities: 'Gas & diesel',
+    url: 'https://safeharbor.com/locations/safe-harbor-emeryville/',
+  },
+  {
+    name: 'Ayala Cove',
+    position: [-122.436, 37.868],
+    amenities: 'Picnic & moorings',
+    url: 'https://angelisland.org/visitor-information/boating-camping/',
+  },
+]
+export function stopName(point: Point) {
+  return [...harbors, ...harborStops].find(
+    (h) => distance(h.position, point) < 0.01,
+  )?.name
+}
 export const sites: { id: string; name: string; position: Point }[] = [
   { id: 'SFB1204', name: 'SW Alcatraz', position: [-122.432, 37.81425] },
   { id: 'SFB1203', name: 'Golden Gate', position: [-122.473, 37.82007] },
@@ -94,6 +131,7 @@ export type Plan = {
   points: Point[]
   depart: number
   round: boolean
+  directReturn?: boolean
 }
 export function hullSpeed(plan: Plan) {
   const waterline =
@@ -151,7 +189,9 @@ export function midpoint(a: Point, b: Point): Point {
 }
 export function route(plan: Plan) {
   const points = [harbors[plan.harbor].position, ...plan.points]
-  return plan.round ? points.concat(points.slice(0, -1).reverse()) : points
+  if (!plan.round || points.length === 1) return points
+  if (plan.directReturn) return [...points, points[0]]
+  return points.concat(points.slice(0, -1).reverse())
 }
 export function nearestSite(point: Point) {
   return sites.reduce((a, b) =>
@@ -318,8 +358,7 @@ export function sail(
     if (error) break
   }
   if (plan.round && legs.length) time += harbors[plan.harbor].exit * 60000
-  if (!error && landCrossing)
-    error = 'Route crosses the approximate shoreline.'
+  if (!error && landCrossing) error = 'Route crosses the approximate shoreline.'
   if (!error && legs.length && time - plan.depart > 24 * hour)
     error = 'Passage exceeds the 24-hour planning window.'
   return {

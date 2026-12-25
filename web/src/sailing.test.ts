@@ -312,3 +312,16 @@ it('describes the downwind return to Sausalito separately from its broad reaches
   expect(legSail(back)).toBe('Downwind')
   expect(courseSummary(back)).toBe('5 gybes · Broad reaches')
 })
+
+it('keeps returning points of sail while combining adjacent repeats', () => {
+  const key = grid(midpoint(harbors[0].position, b))
+  const forecast = [{ time: 0, wind: 12, direction: 90, gust: 15 }] as Weather[]
+  const [course] = sail(plan, { [key]: forecast }, {}).legs
+  const courses = [220, 220, 135, 220].map((heading) => ({
+    ...course,
+    heading,
+  }))
+  expect(courseSummary(courses)).toBe(
+    'Broad reach → Close-hauled → Broad reach',
+  )
+})

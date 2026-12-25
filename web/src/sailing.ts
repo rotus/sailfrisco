@@ -484,18 +484,18 @@ export function legSail(courses: Leg[]) {
 
 export function courseSummary(courses: Leg[]) {
   const counts = new Map<Turn, number>()
-  const angles = new Set<string>()
+  const angles: string[] = []
   for (const { heading, wind, turn } of courses) {
     if (turn) counts.set(turn, (counts.get(turn) ?? 0) + 1)
     const angle = pointOfSail(heading, wind.direction)
-    if (angle) angles.add(angle)
+    if (angle && angle !== angles.at(-1)) angles.push(angle)
   }
   const parts = [...counts].map(
     ([turn, count]) =>
       count + ' ' + turn.toLowerCase() + (count === 1 ? '' : 's'),
   )
-  if (angles.size > 1 || !angles.has(legSail(courses) ?? '')) {
-    const coursesLabel = [...angles].join(' → ')
+  if (angles.length > 1 || angles[0] !== legSail(courses)) {
+    const coursesLabel = angles.join(' → ')
     if (coursesLabel)
       parts.push(
         coursesLabel === 'Broad reach' && counts.has('Gybe')

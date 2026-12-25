@@ -118,6 +118,7 @@ export function useFeeds(plan: Plan, planning: boolean) {
     updated: cache['weather/' + grids[0]]?.updated,
     observed: observed && now - observed.time < hour ? observed : undefined,
     tides: data<Tide[]>('tides/' + harbor.station) ?? [],
+    bayAlertsReady: bayZones.every((zone) => data('alerts/' + zone) != null),
     alerts: alerts.filter(
       (a, i) =>
         Date.parse(a.expires) > now &&

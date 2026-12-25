@@ -87,7 +87,7 @@ export default function App() {
   const bayCount = feeds.alerts.filter((alert) => alert.bay).length
   const coastalCount = feeds.alerts.length - bayCount
   const advisories = feeds.alerts.length > 0 && (
-    <details className="warning">
+    <details className="warning" open={!planning}>
       <summary>
         {planning ? (
           <strong>
@@ -183,14 +183,22 @@ export default function App() {
             open={() => setPlanning(true)}
           >
             <div className="conditions-row wrap">
-              {advisories && (
-                <aside
-                  className="conditions-alerts"
-                  aria-label="Bay advisories"
-                >
-                  {advisories}
-                </aside>
-              )}
+              <aside className="conditions-alerts" aria-label="Bay advisories">
+                {advisories || (
+                  <div className="bay-alert-status" role="status">
+                    <strong>NWS · San Francisco Bay</strong>
+                    <span>
+                      {feeds.bayAlertsReady
+                        ? 'No active alerts'
+                        : feeds.missing.some((path) =>
+                              path.startsWith('alerts/'),
+                            )
+                          ? 'Alert data unavailable'
+                          : 'Checking alerts…'}
+                    </span>
+                  </div>
+                )}
+              </aside>
               {timeline}
             </div>
             {warnings}

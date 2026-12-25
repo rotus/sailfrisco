@@ -133,6 +133,35 @@ nav .outlook {
   flex: 0 0 clamp(216px, 20%, 280px);
   overflow-wrap: anywhere;
 }
+.bay-alert-status {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 14px;
+  color: var(--quiet);
+  background: #eff5f4;
+}
+.bay-alert-status strong {
+  font-size: 13px;
+}
+.bay-alert-status span {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--ink);
+}
+@media (min-width: 841px) {
+  .conditions-row .conditions-alerts {
+    position: relative;
+    align-self: stretch;
+  }
+  .conditions-row .warning[open],
+  .bay-alert-status {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+  }
+}
 .conditions-alerts .warning {
   background: #fbe9e6;
   color: #863f39;

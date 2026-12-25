@@ -453,13 +453,15 @@ it('groups duplicate Bay advisories beside the hourly forecast', async () => {
       : normal(url),
   )
   render(<App />)
-  const notices = await screen.findByLabelText('Bay advisories')
+  const notices = screen.getByLabelText('Bay advisories')
+  await within(notices).findByText('Gale Warning')
   expect(notices).toHaveTextContent('NWS · 1 notice')
   expect(notices.parentElement).toContainElement(
     screen.getByLabelText('Forecast window'),
   )
-  fireEvent.click(within(notices).getByText('Gale Warning'))
   expect(within(notices).getByText('Gale until noon')).toBeVisible()
+  fireEvent.click(within(notices).getByText('Gale Warning'))
+  expect(within(notices).getByText('Gale until noon')).not.toBeVisible()
 
   fireEvent.click(screen.getByRole('button', { name: 'Plan a sail' }))
   const marine = await screen.findByLabelText('Marine advisories')
@@ -493,4 +495,19 @@ it('updates GPS and trip estimates on a move and locks the finished route', asyn
   fireEvent.click(screen.getByText('Finish route'))
   fireEvent.click(screen.getByText('Drag east'))
   expect(screen.getByText('Edit route')).toBeVisible()
+})
+
+it('shows a quiet Bay only after both alert zones report successfully', async () => {
+  render(<App />)
+  expect(screen.getByText('Checking alerts…')).toBeVisible()
+  expect(await screen.findByText('No active alerts')).toBeVisible()
+})
+it('distinguishes missing Bay alerts from a quiet day', async () => {
+  const normal = fetch
+  vi.stubGlobal('fetch', (url: string) =>
+    url.endsWith('PZZ531') ? Promise.resolve({ ok: false }) : normal(url),
+  )
+  render(<App />)
+  expect(await screen.findByText('Alert data unavailable')).toBeVisible()
+  expect(screen.queryByText('No active alerts')).toBeNull()
 })

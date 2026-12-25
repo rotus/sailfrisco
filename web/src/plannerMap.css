@@ -439,6 +439,9 @@
 .ebb {
   color: #872785;
 }
+.tidal-vector[hidden] {
+  display: none;
+}
 .tidal-vector {
   width: 10px;
   height: 10px;

@@ -46,8 +46,17 @@ export default function CurrentLines({
         return { marker, value, direction, site }
       },
     )
-    function alignLabels() {
-      for (const { value, direction, site } of markers) {
+    function updateStations() {
+      const { clientWidth, clientHeight } = map.getContainer()
+      for (const { marker, value, direction, site } of markers) {
+        const { x, y } = map.project(site.position)
+        const visible = x >= 0 && y >= 0 && x < clientWidth && y < clientHeight
+        marker.getElement().hidden = !visible
+        if (!visible) {
+          const popup = marker.getPopup()
+          if (popup?.isOpen()) popup.remove()
+          continue
+        }
         value.style.transform =
           'rotate(' +
           (map.getBearing() - (direction ?? 0)) +
@@ -55,10 +64,12 @@ export default function CurrentLines({
         value.hidden = map.getZoom() < 11 && site.id !== 'SFB1203'
       }
     }
-    alignLabels()
-    map.on('move', alignLabels)
+    updateStations()
+    map.on('move', updateStations)
+    map.on('resize', updateStations)
     return () => {
-      map.off('move', alignLabels)
+      map.off('move', updateStations)
+      map.off('resize', updateStations)
       markers.forEach(({ marker }) => marker.remove())
     }
   }, [map, samples])

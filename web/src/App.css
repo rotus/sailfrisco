@@ -12,7 +12,6 @@ nav,
 nav strong,
 .row,
 aside label,
-.stats,
 .stations,
 .legend,
 .events,
@@ -44,6 +43,60 @@ nav button[aria-pressed='true'],
 nav button:hover:enabled {
   color: white;
   border-color: #99e0ce;
+}
+.harbor-weather {
+  display: flex;
+  align-items: center;
+  margin: 0 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+.harbor-weather > div {
+  position: relative;
+  padding: 0 12px 0 48px;
+  border-left: 1px solid #ffffff26;
+}
+.harbor-weather dt {
+  font-size: 12px;
+  color: #bdd4db;
+  font-weight: 500;
+}
+.harbor-weather dd {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 2px 0 0;
+  white-space: nowrap;
+}
+.harbor-weather svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #ffda83;
+  font-size: 30px;
+}
+.harbor-weather [data-reading='Temp'] svg {
+  color: #ffac91;
+}
+.harbor-weather [data-reading='Visibility'] svg {
+  color: #8de4d1;
+}
+.harbor-weather [data-reading='Humidity'] svg {
+  color: #92ceff;
+}
+.harbor-weather [data-reading='Sunset'] svg {
+  color: #ffbd77;
+}
+nav:has(.harbor-weather) {
+  gap: clamp(16px, 1.6vw, 24px);
+}
+nav:has(.harbor-weather) strong {
+  margin: 0;
+}
+.harbor-weather + .outlook {
+  border-left: 1px solid #ffffff26;
+  padding-left: 16px;
+  margin-left: 0;
+  white-space: nowrap;
 }
 nav .outlook {
   margin-left: auto;
@@ -151,33 +204,6 @@ nav .outlook {
 .hero .sub + p {
   min-height: 3.1em;
 }
-.stats > div {
-  padding: 0 12px;
-  border-left: 1px solid var(--line);
-  font-size: 14px;
-}
-.stats svg {
-  display: block;
-  font-size: 38px;
-  margin-bottom: 10px;
-  background: #e1f3ef;
-  color: #006c72;
-  border-radius: 12px;
-  padding: 8px;
-}
-.stats > div:nth-child(1) svg,
-.stats > div:nth-child(6) svg {
-  background: #fff0cf;
-  color: #ad6010;
-}
-.stats > div:nth-child(2) svg {
-  background: #ffe6dc;
-  color: #b44825;
-}
-.stats > div:nth-child(4) svg {
-  background: #e0eefb;
-  color: #246496;
-}
 .eyebrow {
   text-transform: uppercase;
   letter-spacing: 0.135em;
@@ -244,21 +270,12 @@ nav .outlook {
   border-radius: 7px;
   color: var(--ink);
 }
-.stats,
 .row,
 aside label,
 .stations,
 .events {
   justify-content: space-between;
 }
-.stats {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  color: var(--quiet);
-  padding: 28px 0;
-  border-bottom: 1px solid var(--line);
-}
-.stats b,
 .compare b,
 .legs b {
   display: block;
@@ -267,7 +284,7 @@ aside label,
   margin-top: 6px;
 }
 .observation {
-  padding: 18px 0;
+  padding: 12px 0;
   color: var(--quiet);
 }
 .observation strong {
@@ -652,13 +669,80 @@ output {
   margin-top: 6px;
   font-weight: 400;
 }
+@media (max-width: 1439px) {
+  .harbor-weather + .outlook {
+    display: none;
+  }
+  .harbor-weather > div:last-child {
+    padding-right: 0;
+  }
+}
+@media (max-width: 1199px) {
+  .harbor-weather > div {
+    padding: 0 8px;
+    text-align: center;
+  }
+  .harbor-weather dt {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+    align-items: center;
+  }
+  .harbor-weather svg {
+    position: static;
+    transform: none;
+    font-size: 22px;
+  }
+  .harbor-weather dd {
+    font-size: 14px;
+  }
+}
+@media (max-width: 1023px) {
+  nav:has(.harbor-weather) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  nav:has(.harbor-weather) strong {
+    margin-right: auto;
+  }
+  .harbor-weather {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-top: 1px solid #ffffff26;
+    padding-block: 10px;
+    align-items: start;
+  }
+  .harbor-weather > div {
+    padding: 0;
+  }
+  .harbor-weather > div:first-child {
+    border: 0;
+  }
+  .harbor-weather dd {
+    white-space: normal;
+  }
+}
+@media (max-width: 540px) {
+  nav:has(.harbor-weather) {
+    column-gap: 8px;
+  }
+  .harbor-weather dt {
+    flex-direction: column;
+    font-size: 10px;
+    gap: 2px;
+  }
+  .harbor-weather dd {
+    font-size: clamp(11px, 3.1vw, 14px);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+}
 @media (max-width: 950px) {
   nav .outlook {
     display: none;
   }
-  .stats {
-    grid-template-columns: repeat(3, 1fr);
-  }
+
   .compare {
     gap: 6px;
   }
@@ -732,13 +816,6 @@ output {
   .wind span {
     font-size: 17px;
     margin-left: 6px;
-  }
-  .stats {
-    grid-template-columns: repeat(2, 1fr);
-    font-size: 14px;
-  }
-  .stats b {
-    font-size: 19px;
   }
   .observation strong {
     display: block;

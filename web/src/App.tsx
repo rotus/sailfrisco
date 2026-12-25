@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { boats, harbors, hour, type Plan } from './sailing'
 import { useFeeds } from './feeds'
-import { Conditions, Timeline, WindOutlook } from './Conditions'
+import { Conditions, HarborWeather, Timeline, WindOutlook } from './Conditions'
 import Planner from './Planner'
 import './App.css'
 
@@ -130,6 +130,7 @@ export default function App() {
           <button aria-pressed={planning} onClick={() => setPlanning(true)}>
             Plan a sail
           </button>
+          {!planning && <HarborWeather feeds={feeds} />}
           <WindOutlook feeds={feeds} />
         </nav>
       </header>

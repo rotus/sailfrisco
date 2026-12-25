@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import {
-  FiSun,
-  FiCloud,
-  FiCloudRain,
-  FiCloudSnow,
-  FiCloudLightning,
-  FiThermometer,
-  FiEye,
-  FiDroplet,
-  FiActivity,
-  FiSunset,
-} from 'react-icons/fi'
+  PiSunDuotone,
+  PiCloudSunDuotone,
+  PiCloudDuotone,
+  PiCloudFogDuotone,
+  PiCloudRainDuotone,
+  PiCloudSnowDuotone,
+  PiCloudLightningDuotone,
+  PiCloudSlashDuotone,
+  PiThermometerDuotone,
+  PiEyeDuotone,
+  PiDropDuotone,
+  PiSunHorizonDuotone,
+} from 'react-icons/pi'
 import {
   at,
   number,
@@ -25,26 +27,72 @@ import {
 } from './sailing'
 import type { Feeds } from './feeds'
 
-const sky = (code: number | null) =>
-  code == null
-    ? '—'
-    : code === 0
-      ? 'Clear'
-      : code <= 2
-        ? 'Partly cloudy'
-        : code === 3
-          ? 'Overcast'
-          : code <= 48
-            ? 'Fog'
-            : code <= 57
-              ? 'Drizzle'
-              : code <= 67
-                ? 'Rain'
-                : code <= 77
-                  ? 'Snow'
-                  : code < 95
-                    ? 'Showers'
-                    : 'Thunderstorms'
+function sky(code?: number | null) {
+  if (code == null) return '—'
+  if (code === 0) return 'Clear'
+  if (code <= 2) return 'Partly cloudy'
+  if (code === 3) return 'Overcast'
+  if (code <= 48) return 'Fog'
+  if (code <= 57) return 'Drizzle'
+  if (code <= 67) return 'Rain'
+  if (code <= 77 || code === 85 || code === 86) return 'Snow'
+  return code < 95 ? 'Showers' : 'Thunderstorms'
+}
+
+const skyIcons = {
+  '—': PiCloudSlashDuotone,
+  Clear: PiSunDuotone,
+  'Partly cloudy': PiCloudSunDuotone,
+  Overcast: PiCloudDuotone,
+  Fog: PiCloudFogDuotone,
+  Drizzle: PiCloudRainDuotone,
+  Rain: PiCloudRainDuotone,
+  Snow: PiCloudSnowDuotone,
+  Showers: PiCloudRainDuotone,
+  Thunderstorms: PiCloudLightningDuotone,
+}
+
+export function HarborWeather({ feeds }: { feeds: Feeds }) {
+  const w = feeds.conditions
+  const description = sky(w?.code)
+  const readings = [
+    { label: 'Sky', Icon: skyIcons[description], value: description },
+    {
+      label: 'Temp',
+      Icon: PiThermometerDuotone,
+      value: w?.temp == null ? '—' : number(w.temp) + '°F',
+    },
+    {
+      label: 'Visibility',
+      Icon: PiEyeDuotone,
+      value: w?.visibility == null ? '—' : w.visibility.toFixed(1) + ' mi',
+    },
+    {
+      label: 'Humidity',
+      Icon: PiDropDuotone,
+      value: w?.humidity == null ? '—' : number(w.humidity) + '%',
+    },
+    {
+      label: 'Sunset',
+      Icon: PiSunHorizonDuotone,
+      value: w?.sunset ? clock(w.sunset) : '—',
+    },
+  ]
+  return (
+    <dl className="harbor-weather" aria-label="Current harbor forecast">
+      {readings.map(({ label, Icon, value }) => (
+        <div key={label} data-reading={label}>
+          <dt>
+            <Icon aria-hidden="true" />
+            {label}
+          </dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 export function WindOutlook({ feeds }: { feeds: Feeds }) {
   const hours = Array.from({ length: 7 }, (_, i) =>
     at(feeds.forecast, feeds.now + i * hour),
@@ -349,26 +397,6 @@ export function Conditions({
     .filter((h) => h.time > now && h.time <= now + 6 * hour && h.gust != null)
     .sort((a, b) => b.gust! - a.gust!)[0]
   const tide = feeds.tides.find((t) => t.time > now)
-  const code = w?.code ?? 0
-  const SkyIcon =
-    code === 0
-      ? FiSun
-      : code <= 48
-        ? FiCloud
-        : code >= 95
-          ? FiCloudLightning
-          : code >= 71 && code <= 77
-            ? FiCloudSnow
-            : FiCloudRain
-  const icons = [SkyIcon, FiThermometer, FiEye, FiDroplet, FiActivity, FiSunset]
-  const stats = [
-    ['Sky', sky(w?.code ?? null)],
-    ['Air temperature', number(w?.temp) + '°F'],
-    ['Visibility', w?.visibility?.toFixed(1) ?? '—', 'mi'],
-    ['Humidity', number(w?.humidity) + '%'],
-    ['Pressure', w?.pressure ? (w.pressure / 33.864).toFixed(2) : '—', 'inHg'],
-    ['Sunset', w?.sunset ? clock(w.sunset) : '—'],
-  ]
   return (
     <>
       <section className="hero">
@@ -432,20 +460,6 @@ export function Conditions({
       </section>
       <div className="wrap">
         <div className="conditions-alerts">{children}</div>
-        <div className="stats">
-          {stats.map(([label, value, unit], i) => {
-            const Icon = icons[i]
-            return (
-              <div key={label}>
-                <Icon aria-hidden="true" />
-                {label}
-                <b>
-                  {value} {unit}
-                </b>
-              </div>
-            )
-          })}
-        </div>
         <div className="observation">
           <strong>San Francisco station · NOAA</strong>{' '}
           {observed

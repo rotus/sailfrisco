@@ -45,6 +45,8 @@ beforeEach(() => {
             direction: 270,
             gust: 16,
             temp: 59,
+            humidity: 74,
+            sunset: time + 5 * hour,
             visibility: 0.62,
             code: 2,
           }))
@@ -64,7 +66,14 @@ afterEach(() => {
 })
 it('shows the forecast even when tides fail', async () => {
   render(<App />)
-  expect(await screen.findByText('0.6 mi')).toBeVisible()
+  const header = within(screen.getByRole('navigation'))
+  const weather = within(header.getByLabelText('Current harbor forecast'))
+  expect(await weather.findByText('0.6 mi')).toBeVisible()
+  expect(weather.getByText('Partly cloudy')).toBeVisible()
+  expect(weather.getByText('59°F')).toBeVisible()
+  expect(weather.getByText('74%')).toBeVisible()
+  expect(weather.getByText('Sunset')).toBeVisible()
+  expect(screen.queryByText('Pressure')).toBeNull()
   expect(screen.getByText(/Unavailable or stale · tides/)).toBeVisible()
 })
 it('plans a round trip and remembers a boat and waypoints', async () => {
